@@ -35,7 +35,7 @@ public final class MqttReplayMain {
                if (!options.observeUrls().isEmpty()) {
                  validation.published(event);
                }
-             }, options.mqttVersion(), options.maxInflight())) {
+             }, options.mqttVersion(), options.maxInflight(), options.publishTimeoutSeconds())) {
       validation.start();
       if (options.sessions() > 0) {
         System.out.println("Publishing with a fixed session pool; published counts indicate client publish completion, not broker ingestion at QoS 0");

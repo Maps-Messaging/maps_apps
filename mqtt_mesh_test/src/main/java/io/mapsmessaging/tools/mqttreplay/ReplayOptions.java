@@ -8,16 +8,27 @@ import java.util.List;
 public record ReplayOptions(Path directory, String broker, double speed, boolean sessionPerTopic,
                             String sessionPrefix, Integer qos, List<String> observeUrls,
                             String observeTopic, long drainMillis, Path report, boolean noDelay,
-                            long sessionIdleMillis, int sessions, int queueDepth, int subscriberSessions, String mqttVersion, int maxInflight) {
+                            long sessionIdleMillis, int sessions, int queueDepth, int subscriberSessions, String mqttVersion, int maxInflight, int publishTimeoutSeconds) {
   public ReplayOptions {
     observeUrls = List.copyOf(observeUrls);
     MqttWireClient.validateVersion(mqttVersion);
+    if (publishTimeoutSeconds < 1) {
+      throw new IllegalArgumentException("--publish-timeout must be positive");
+    }
     if (maxInflight < 1 || maxInflight > 100) {
       throw new IllegalArgumentException("--max-inflight must be between 1 and 100");
     }
     if (subscriberSessions < 1) {
       throw new IllegalArgumentException("--subscriber-sessions must be positive");
     }
+  }
+
+  public ReplayOptions(Path directory, String broker, double speed, boolean sessionPerTopic,
+                       String sessionPrefix, Integer qos, List<String> observeUrls,
+                       String observeTopic, long drainMillis, Path report, boolean noDelay,
+                       long sessionIdleMillis, int sessions, int queueDepth, int subscriberSessions, String mqttVersion, int maxInflight) {
+    this(directory, broker, speed, sessionPerTopic, sessionPrefix, qos, observeUrls,
+        observeTopic, drainMillis, report, noDelay, sessionIdleMillis, sessions, queueDepth, subscriberSessions, mqttVersion, maxInflight, 30);
   }
 
   public ReplayOptions(Path directory, String broker, double speed, boolean sessionPerTopic,
@@ -66,6 +77,7 @@ public record ReplayOptions(Path directory, String broker, double speed, boolean
     int subscriberSessions = 1;
     String mqttVersion = "3.1.1";
     int maxInflight = 100;
+    int publishTimeoutSeconds = 30;
     List<String> observeUrls = new ArrayList<>();
     String observeTopic = "#";
     long drainMillis = 5000;
@@ -87,6 +99,7 @@ public record ReplayOptions(Path directory, String broker, double speed, boolean
             throw new IllegalArgumentException("--sessions must be positive");
           }
         }
+        case "--publish-timeout" -> publishTimeoutSeconds = Integer.parseInt(value(arguments, ++i, option));
         case "--max-inflight" -> maxInflight = Integer.parseInt(value(arguments, ++i, option));
         case "--mqtt-version" -> mqttVersion = value(arguments, ++i, option);
         case "--subscriber-sessions" -> subscriberSessions = Integer.parseInt(value(arguments, ++i, option));
@@ -138,7 +151,7 @@ public record ReplayOptions(Path directory, String broker, double speed, boolean
       throw new IllegalArgumentException("--observe-topic must not be blank");
     }
     return new ReplayOptions(directory, broker, speed, sessionPerTopic, sessionPrefix, qos,
-        observeUrls, observeTopic, drainMillis, report, noDelay, sessionIdleMillis, sessions, queueDepth, subscriberSessions, mqttVersion, maxInflight);
+        observeUrls, observeTopic, drainMillis, report, noDelay, sessionIdleMillis, sessions, queueDepth, subscriberSessions, mqttVersion, maxInflight, publishTimeoutSeconds);
   }
 
   private static String value(String[] arguments, int index, String option) {

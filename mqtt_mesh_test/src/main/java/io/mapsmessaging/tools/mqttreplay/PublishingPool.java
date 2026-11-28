@@ -31,7 +31,7 @@ final class PublishingPool implements AutoCloseable {
     Session open(int index) throws Exception;
   }
 
-  private static final long PUBLISH_TIMEOUT_NANOS = TimeUnit.SECONDS.toNanos(30);
+  private final long publishTimeoutNanos;
   private final int maxInflight;
   private final String mqttVersion;
   private final List<Worker> workers = new ArrayList<>();
@@ -54,6 +54,14 @@ final class PublishingPool implements AutoCloseable {
   }
 
   PublishingPool(int sessions, int capacity, SessionFactory factory, Consumer<ReplayEvent> callback, String mqttVersion, int maxInflight) {
+    this(sessions, capacity, factory, callback, mqttVersion, maxInflight, 30);
+  }
+
+  PublishingPool(int sessions, int capacity, SessionFactory factory, Consumer<ReplayEvent> callback, String mqttVersion, int maxInflight, int publishTimeoutSeconds) {
+    if (publishTimeoutSeconds < 1) {
+      throw new IllegalArgumentException("Positive publication timeout required");
+    }
+    this.publishTimeoutNanos = TimeUnit.SECONDS.toNanos(publishTimeoutSeconds);
     this.mqttVersion = mqttVersion;
     if (maxInflight < 1 || maxInflight > 100) {
       throw new IllegalArgumentException("Invalid application in-flight window");
@@ -336,7 +344,7 @@ final class PublishingPool implements AutoCloseable {
       if (level == 2) {
         if (pressureSince == 0) {
           pressureSince = System.nanoTime();
-        } else if (System.nanoTime() - pressureSince >= PUBLISH_TIMEOUT_NANOS) {
+        } else if (System.nanoTime() - pressureSince >= publishTimeoutNanos) {
           throw new TimeoutException("Paho in-flight pressure did not recover");
         }
       } else {
@@ -347,7 +355,7 @@ final class PublishingPool implements AutoCloseable {
 
     private void awaitHead() throws Exception {
       Pending head = pending.peek();
-      long remaining = PUBLISH_TIMEOUT_NANOS - (System.nanoTime() - head.started());
+      long remaining = publishTimeoutNanos - (System.nanoTime() - head.started());
       if (remaining <= 0 && !head.result().isDone()) {
         throw new IllegalStateException("MQTT " + mqttVersion + " publish timed out: " + head.event().topic());
       }
@@ -375,7 +383,7 @@ final class PublishingPool implements AutoCloseable {
         completed.incrementAndGet();
         callback.accept(head.event());
       }
-      if (!pending.isEmpty() && System.nanoTime() - pending.peek().started() >= PUBLISH_TIMEOUT_NANOS) {
+      if (!pending.isEmpty() && System.nanoTime() - pending.peek().started() >= publishTimeoutNanos) {
         throw new IllegalStateException("MQTT " + mqttVersion + " publish timed out: " + pending.peek().event().topic());
       }
     }

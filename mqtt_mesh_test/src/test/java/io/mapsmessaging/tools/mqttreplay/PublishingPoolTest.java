@@ -60,6 +60,28 @@ class PublishingPoolTest {
   }
 
   @Test
+  void configuredPublicationDeadlineFailsIncompleteToken() throws Exception {
+    for (String version : List.of("3.1.1", "5.0")) {
+      PublishingPool pool = new PublishingPool(1, 1, index -> new PublishingPool.Session() {
+        public void publish(ReplayEvent event) { fail("Expected asynchronous submission"); }
+        public java.util.concurrent.CompletableFuture<Void> publishAsync(ReplayEvent event) {
+          return new java.util.concurrent.CompletableFuture<>();
+        }
+        public void close() {}
+      }, event -> fail("Incomplete publication must not be counted"), version, 1, 1);
+      try {
+        pool.publish(event("timeout", 1));
+        IllegalStateException failure = assertTimeoutPreemptively(java.time.Duration.ofSeconds(5),
+            () -> assertThrows(IllegalStateException.class, pool::drain));
+        assertTrue(failure.getCause().getCause().getMessage().contains("publish timed out: timeout"));
+        assertEquals(0, pool.completedCount());
+      } finally {
+        assertThrows(IllegalStateException.class, pool::close);
+      }
+    }
+  }
+
+  @Test
   void hashingAndOrder() throws Exception {
     List<Integer> values = new CopyOnWriteArrayList<>();
     assertEquals(Math.floorMod("topic".hashCode(), 3), PublishingPool.sessionIndex("topic", 3));
@@ -159,6 +181,12 @@ class PublishingPoolTest {
     assertEquals(0, defaults.sessions());
     assertEquals(100, defaults.queueDepth());
     assertEquals(100, defaults.maxInflight());
+    assertEquals(30, defaults.publishTimeoutSeconds());
+    assertEquals(300, options("--publish-timeout", "300").publishTimeoutSeconds());
+    assertEquals(300, options("--mqtt-version", "5.0", "--publish-timeout", "300").publishTimeoutSeconds());
+    assertThrows(IllegalArgumentException.class, () -> options("--publish-timeout", "0"));
+    assertThrows(IllegalArgumentException.class, () -> options("--publish-timeout", "-1"));
+    assertThrows(IllegalArgumentException.class, () -> options("--publish-timeout"));
     assertEquals(1, options("--max-inflight", "1").maxInflight());
     assertThrows(IllegalArgumentException.class, () -> options("--max-inflight", "0"));
     assertThrows(IllegalArgumentException.class, () -> options("--max-inflight", "101"));
