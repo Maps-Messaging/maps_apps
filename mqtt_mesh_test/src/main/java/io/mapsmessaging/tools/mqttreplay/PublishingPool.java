@@ -1,6 +1,9 @@
 package io.mapsmessaging.tools.mqttreplay;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeoutException;
 import java.util.List;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.Executors;
@@ -14,6 +17,12 @@ import java.util.function.Consumer;
 final class PublishingPool implements AutoCloseable {
   interface Session extends AutoCloseable {
     void publish(ReplayEvent event) throws Exception;
+    default CompletableFuture<Void> publishAsync(ReplayEvent event) throws Exception {
+      publish(event);
+      return CompletableFuture.completedFuture(null);
+    }
+    default int outboundLimit() { return 1000; }
+    default int inFlightCount() { return 0; }
     default String publicationDiagnostics() { return "unavailable"; }
     void close() throws Exception;
   }
@@ -22,6 +31,8 @@ final class PublishingPool implements AutoCloseable {
     Session open(int index) throws Exception;
   }
 
+  private static final long PUBLISH_TIMEOUT_NANOS = TimeUnit.SECONDS.toNanos(30);
+  private final int maxInflight;
   private final String mqttVersion;
   private final List<Worker> workers = new ArrayList<>();
   private final AtomicReference<Throwable> failure = new AtomicReference<>();
@@ -39,7 +50,15 @@ final class PublishingPool implements AutoCloseable {
   }
 
   PublishingPool(int sessions, int capacity, SessionFactory factory, Consumer<ReplayEvent> callback, String mqttVersion) {
+    this(sessions, capacity, factory, callback, mqttVersion, 1);
+  }
+
+  PublishingPool(int sessions, int capacity, SessionFactory factory, Consumer<ReplayEvent> callback, String mqttVersion, int maxInflight) {
     this.mqttVersion = mqttVersion;
+    if (maxInflight < 1 || maxInflight > 100) {
+      throw new IllegalArgumentException("Invalid application in-flight window");
+    }
+    this.maxInflight = maxInflight;
     if (sessions <= 0 || capacity <= 0) {
       throw new IllegalArgumentException("Positive sessions and capacity required");
     }
@@ -157,8 +176,8 @@ final class PublishingPool implements AutoCloseable {
           long active = worker.activeSince;
           long ageMillis = active == 0 ? 0 : TimeUnit.NANOSECONDS.toMillis(Math.max(0L, now - active));
           System.err.printf("Publisher %d MQTT %s: published=%,d, queued=%d, outstanding=%d, activeAgeMs=%d, %s%n",
-              worker.index, mqttVersion, worker.published.get(), worker.queue.size(), active == 0 ? 0 : 1, ageMillis,
-              session.publicationDiagnostics());
+              worker.index, mqttVersion, worker.published.get(), worker.queue.size(), worker.outstanding, ageMillis,
+              session.publicationDiagnostics() + ", inFlightHighWater=" + worker.inFlightHighWater + ", applicationLimit=" + worker.applicationLimit);
         }
       }
     }
@@ -200,6 +219,8 @@ final class PublishingPool implements AutoCloseable {
     }
   }
 
+  private record Pending(ReplayEvent event, CompletableFuture<Void> result, long started) {}
+
   private final class Worker implements Runnable {
     private final int index;
     private final ArrayBlockingQueue<ReplayEvent> queue;
@@ -213,6 +234,13 @@ final class PublishingPool implements AutoCloseable {
     private volatile long lastSuccess;
     private volatile long activeSince;
     private volatile Session activeSession;
+    private volatile int outstanding;
+    private volatile int inFlightHighWater;
+    private volatile int applicationLimit;
+    private int pressureLevel;
+    private long pressureSince;
+    private final ArrayDeque<Pending> pending = new ArrayDeque<>();
+    private long busySince;
     private long totalBusyNanos;
     private long previousBusyNanos;
     private double utilisation;
@@ -230,17 +258,19 @@ final class PublishingPool implements AutoCloseable {
       this.thread = new Thread(this, "mqtt-replay-publisher-" + index);
     }
 
-    private synchronized void startPublish() {
-      activeSince = System.nanoTime();
-    }
-
-    private synchronized void endPublish() {
-      totalBusyNanos += System.nanoTime() - activeSince;
-      activeSince = 0;
+    private synchronized void updateOutstanding() {
+      long now = System.nanoTime();
+      if (busySince != 0) {
+        totalBusyNanos += Math.max(0, now - busySince);
+      }
+      outstanding = pending.size();
+      activeSince = pending.isEmpty() ? 0 : pending.peek().started();
+      // Busy accounting uses its own timestamp rather than the oldest event age.
+      busySince = pending.isEmpty() ? 0 : now;
     }
 
     private synchronized long busyNanos(long now) {
-      return totalBusyNanos + (activeSince == 0 ? 0 : Math.max(0, now - activeSince));
+      return totalBusyNanos + (busySince == 0 ? 0 : Math.max(0, now - busySince));
     }
 
     @Override
@@ -248,22 +278,41 @@ final class PublishingPool implements AutoCloseable {
       try (Session session = factory.open(index)) {
         activeSession = session;
         try {
-          while (failure.get() == null && (!draining || !queue.isEmpty())) {
-            ReplayEvent event = queue.poll(100, TimeUnit.MILLISECONDS);
-            if (event != null) {
-              startPublish();
-              try {
-                session.publish(event);
-              } finally {
-                endPublish();
+          applicationLimit = Math.min(maxInflight, session.outboundLimit());
+          if (applicationLimit < 1) {
+            throw new IllegalStateException("Invalid broker publication window");
+          }
+          while (failure.get() == null && (!draining || !queue.isEmpty() || !pending.isEmpty())) {
+            completeReady();
+            if (draining && queue.isEmpty() && pending.isEmpty()) {
+              break;
+            }
+            boolean paused = samplePressure(session);
+            if (pending.size() >= applicationLimit || paused) {
+              if (pending.isEmpty()) {
+                Thread.sleep(10);
+              } else {
+                awaitHead();
               }
-              lastSuccess = System.nanoTime();
-              published.incrementAndGet();
-              completed.incrementAndGet();
-              callback.accept(event);
+              continue;
+            }
+            ReplayEvent event = pending.isEmpty() ? queue.poll(100, TimeUnit.MILLISECONDS) : queue.poll();
+            if (event != null) {
+              long started = System.nanoTime();
+              CompletableFuture<Void> result;
+              try {
+                result = session.publishAsync(event);
+              } catch (Exception error) {
+                throw new IllegalStateException("MQTT " + mqttVersion + " publish failed: " + event.topic(), error);
+              }
+              pending.add(new Pending(event, result, started));
+              updateOutstanding();
+            } else if (!pending.isEmpty()) {
+              awaitHead();
             }
           }
         } catch (Throwable error) {
+          System.err.println("Publisher failure before close: " + session.publicationDiagnostics());
           recordFailure(error);
           throw error;
         } finally {
@@ -273,6 +322,64 @@ final class PublishingPool implements AutoCloseable {
         recordFailure(error);
       }
     }
+    private boolean samplePressure(Session session) throws TimeoutException {
+      int count = session.inFlightCount();
+      inFlightHighWater = Math.max(inFlightHighWater, count);
+      int pauseAt = Math.min(500, session.outboundLimit());
+      int warnAt = Math.min(200, pauseAt);
+      int level = count >= pauseAt ? 2 : count >= warnAt ? 1 : 0;
+      if (level != pressureLevel) {
+        System.err.printf("Publisher %d MQTT %s in-flight pressure %d -> %d: inFlight=%d, outstanding=%d, highWater=%d%n",
+            index, mqttVersion, pressureLevel, level, count, pending.size(), inFlightHighWater);
+        pressureLevel = level;
+      }
+      if (level == 2) {
+        if (pressureSince == 0) {
+          pressureSince = System.nanoTime();
+        } else if (System.nanoTime() - pressureSince >= PUBLISH_TIMEOUT_NANOS) {
+          throw new TimeoutException("Paho in-flight pressure did not recover");
+        }
+      } else {
+        pressureSince = 0;
+      }
+      return level == 2;
+    }
+
+    private void awaitHead() throws Exception {
+      Pending head = pending.peek();
+      long remaining = PUBLISH_TIMEOUT_NANOS - (System.nanoTime() - head.started());
+      if (remaining <= 0 && !head.result().isDone()) {
+        throw new IllegalStateException("MQTT " + mqttVersion + " publish timed out: " + head.event().topic());
+      }
+      try {
+        head.result().get(Math.max(1, Math.min(remaining, TimeUnit.MILLISECONDS.toNanos(10))), TimeUnit.NANOSECONDS);
+      } catch (TimeoutException ignored) {
+        // Recheck the global failure flag, deadline and pressure on the next iteration.
+      } catch (java.util.concurrent.ExecutionException error) {
+        throw new IllegalStateException("MQTT " + mqttVersion + " publish failed: " + head.event().topic(), error.getCause());
+      }
+    }
+
+    private void completeReady() throws Exception {
+      while (!pending.isEmpty() && pending.peek().result().isDone()) {
+        Pending head = pending.peek();
+        try {
+          head.result().get();
+        } catch (java.util.concurrent.ExecutionException error) {
+          throw new IllegalStateException("MQTT " + mqttVersion + " publish failed: " + head.event().topic(), error.getCause());
+        }
+        pending.remove();
+        updateOutstanding();
+        lastSuccess = System.nanoTime();
+        published.incrementAndGet();
+        completed.incrementAndGet();
+        callback.accept(head.event());
+      }
+      if (!pending.isEmpty() && System.nanoTime() - pending.peek().started() >= PUBLISH_TIMEOUT_NANOS) {
+        throw new IllegalStateException("MQTT " + mqttVersion + " publish timed out: " + pending.peek().event().topic());
+      }
+    }
+
     private void recordFailure(Throwable error) {
       failure.compareAndSet(null, new IllegalStateException("MQTT " + mqttVersion + " publishing session " + index + " failed", error));
     }

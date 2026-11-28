@@ -1,8 +1,11 @@
 package io.mapsmessaging.tools.mqttreplay;
 
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import org.eclipse.paho.client.mqttv3.IMqttDeliveryToken;
+import org.eclipse.paho.client.mqttv3.IMqttActionListener;
 import org.eclipse.paho.client.mqttv3.IMqttToken;
 import org.eclipse.paho.client.mqttv3.MqttAsyncClient;
 import org.eclipse.paho.client.mqttv3.MqttCallback;
@@ -15,11 +18,13 @@ final class Paho3WireClient implements MqttWireClient {
   private final String version;
   private final long timeout;
   private int maxInflight;
+  private final boolean publisher;
 
   Paho3WireClient(String version, String url, String id, long timeout,
                   BiConsumer<String, byte[]> received, Consumer<String> disconnected) throws Exception {
     this.version = version;
     this.timeout = timeout;
+    publisher = received == null;
     client = new MqttAsyncClient(url, id, new MemoryPersistence());
     if (received != null) {
       client.setCallback(new MqttCallback() {
@@ -50,12 +55,42 @@ final class Paho3WireClient implements MqttWireClient {
     options.setMqttVersion("3.1".equals(version) ? MqttConnectOptions.MQTT_VERSION_3_1 : MqttConnectOptions.MQTT_VERSION_3_1_1);
     options.setCleanSession(true);
     options.setAutomaticReconnect(false);
+    if (publisher) {
+      options.setMaxInflight(1000);
+    }
     maxInflight = options.getMaxInflight();
     await(client.connect(options));
   }
 
   public void publish(ReplayEvent event) throws Exception {
-    await(client.publish(event.topic(), event.payload(), event.qos(), event.retained()));
+    CompletableFuture<Void> result = publishAsync(event);
+    if (timeout < 0) {
+      result.get();
+    } else {
+      result.get(timeout, TimeUnit.MILLISECONDS);
+    }
+  }
+
+  public CompletableFuture<Void> publishAsync(ReplayEvent event) throws Exception {
+    CompletableFuture<Void> result = new CompletableFuture<>();
+    client.publish(event.topic(), event.payload(), event.qos(), event.retained(), null, new IMqttActionListener() {
+      public void onSuccess(IMqttToken token) {
+        result.complete(null);
+      }
+
+      public void onFailure(IMqttToken token, Throwable failure) {
+        result.completeExceptionally(failure);
+      }
+    });
+    return result;
+  }
+
+  public int outboundLimit() {
+    return maxInflight;
+  }
+
+  public int inFlightCount() {
+    return client.getInFlightMessageCount();
   }
 
   public void subscribe(String filter, int qos) throws Exception {

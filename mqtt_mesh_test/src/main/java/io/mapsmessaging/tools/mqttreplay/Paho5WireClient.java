@@ -1,7 +1,10 @@
 package io.mapsmessaging.tools.mqttreplay;
 
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import org.eclipse.paho.mqttv5.client.MqttActionListener;
 import org.eclipse.paho.mqttv5.client.IMqttToken;
 import org.eclipse.paho.mqttv5.client.MqttAsyncClient;
 import org.eclipse.paho.mqttv5.client.MqttCallback;
@@ -15,6 +18,7 @@ import org.eclipse.paho.mqttv5.common.packet.MqttProperties;
 final class Paho5WireClient implements MqttWireClient {
   private final MqttAsyncClient client;
   private final long timeout;
+  private int maxInflight = 65535;
 
   Paho5WireClient(String url, String id, long timeout,
                   BiConsumer<String, byte[]> received, Consumer<String> disconnected) throws Exception {
@@ -59,20 +63,52 @@ final class Paho5WireClient implements MqttWireClient {
     options.setCleanStart(true);
     options.setSessionExpiryInterval(0L);
     options.setAutomaticReconnect(false);
-    await(client.connect(options));
+    IMqttToken token = client.connect(options);
+    await(token);
+    MqttProperties properties = token.getResponseProperties();
+    if (properties != null && properties.getReceiveMaximum() != null) {
+      maxInflight = properties.getReceiveMaximum();
+    }
   }
 
   public void publish(ReplayEvent event) throws Exception {
-    IMqttToken token = client.publish(event.topic(), event.payload(), event.qos(), event.retained());
-    await(token);
-    int[] reasons = token.getReasonCodes();
-    if (reasons != null) {
-      for (int reason : reasons) {
-        if (reason >= 128) {
-          throw new IllegalStateException("MQTT 5.0 publish rejected, reason code " + reason);
-        }
-      }
+    CompletableFuture<Void> result = publishAsync(event);
+    if (timeout < 0) {
+      result.get();
+    } else {
+      result.get(timeout, TimeUnit.MILLISECONDS);
     }
+  }
+
+  public CompletableFuture<Void> publishAsync(ReplayEvent event) throws Exception {
+    CompletableFuture<Void> result = new CompletableFuture<>();
+    client.publish(event.topic(), event.payload(), event.qos(), event.retained(), null, new MqttActionListener() {
+      public void onSuccess(IMqttToken token) {
+        int[] reasons = token.getReasonCodes();
+        if (reasons != null) {
+          for (int reason : reasons) {
+            if (reason >= 128) {
+              result.completeExceptionally(new IllegalStateException("MQTT 5.0 publish rejected, reason code " + reason));
+              return;
+            }
+          }
+        }
+        result.complete(null);
+      }
+
+      public void onFailure(IMqttToken token, Throwable failure) {
+        result.completeExceptionally(failure);
+      }
+    });
+    return result;
+  }
+
+  public int outboundLimit() {
+    return maxInflight;
+  }
+
+  public int inFlightCount() {
+    return client.getInFlightMessageCount();
   }
 
   public void subscribe(String filter, int qos) throws Exception {
@@ -89,7 +125,7 @@ final class Paho5WireClient implements MqttWireClient {
           .collect(java.util.stream.Collectors.joining(","));
       return "client=" + client.getClientId() + ", connected=" + client.isConnected()
           + ", pending=" + tokens.length + ", inFlight=" + client.getInFlightMessageCount()
-          +  ", tokens(id:complete)=[" + ids + "]";
+          + ", serverReceiveMaximum=" + maxInflight + ", tokens(id:complete)=[" + ids + "]";
     } catch (RuntimeException failure) {
       return "diagnostics unavailable: " + failure;
     }

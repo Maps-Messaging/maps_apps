@@ -26,6 +26,40 @@ class PublishingPoolTest {
   }
 
   @Test
+  void asynchronousWindowAndOrderedDrain() throws Exception {
+    List<java.util.concurrent.CompletableFuture<Void>> tokens = new CopyOnWriteArrayList<>();
+    List<Integer> completed = new CopyOnWriteArrayList<>();
+    CountDownLatch firstTwo = new CountDownLatch(2);
+    CountDownLatch third = new CountDownLatch(1);
+    try (PublishingPool pool = new PublishingPool(1, 4, index -> new PublishingPool.Session() {
+      public void publish(ReplayEvent event) { fail("Expected asynchronous submission"); }
+      public java.util.concurrent.CompletableFuture<Void> publishAsync(ReplayEvent event) {
+        java.util.concurrent.CompletableFuture<Void> token = new java.util.concurrent.CompletableFuture<>();
+        tokens.add(token);
+        if (tokens.size() <= 2) firstTwo.countDown(); else third.countDown();
+        return token;
+      }
+      public void close() {}
+    }, event -> completed.add((int) event.payload()[0]), "3.1.1", 2)) {
+      try {
+        for (int i = 0; i < 3; i++) pool.publish(event("a", i));
+        assertTrue(firstTwo.await(2, TimeUnit.SECONDS));
+        assertFalse(third.await(100, TimeUnit.MILLISECONDS));
+        tokens.get(1).complete(null);
+        assertFalse(third.await(100, TimeUnit.MILLISECONDS));
+        tokens.get(0).complete(null);
+        assertTrue(third.await(2, TimeUnit.SECONDS));
+        tokens.get(2).complete(null);
+        pool.drain();
+        assertEquals(List.of(0, 1, 2), completed);
+        assertEquals(3, pool.completedCount());
+      } finally {
+        tokens.forEach(token -> token.complete(null));
+      }
+    }
+  }
+
+  @Test
   void hashingAndOrder() throws Exception {
     List<Integer> values = new CopyOnWriteArrayList<>();
     assertEquals(Math.floorMod("topic".hashCode(), 3), PublishingPool.sessionIndex("topic", 3));
@@ -124,6 +158,10 @@ class PublishingPoolTest {
     ReplayOptions defaults = options();
     assertEquals(0, defaults.sessions());
     assertEquals(100, defaults.queueDepth());
+    assertEquals(100, defaults.maxInflight());
+    assertEquals(1, options("--max-inflight", "1").maxInflight());
+    assertThrows(IllegalArgumentException.class, () -> options("--max-inflight", "0"));
+    assertThrows(IllegalArgumentException.class, () -> options("--max-inflight", "101"));
     assertEquals(0, defaults.qos());
     assertFalse(defaults.sessionPerTopic());
     assertNull(defaults.sessionPrefix());

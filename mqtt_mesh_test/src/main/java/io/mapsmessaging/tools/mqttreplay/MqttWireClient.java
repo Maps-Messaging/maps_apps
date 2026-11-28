@@ -34,6 +34,9 @@ interface MqttWireClient extends AutoCloseable {
 
   void connect() throws Exception;
   void publish(ReplayEvent event) throws Exception;
+  java.util.concurrent.CompletableFuture<Void> publishAsync(ReplayEvent event) throws Exception;
+  int outboundLimit();
+  int inFlightCount();
   void subscribe(String filter, int qos) throws Exception;
   boolean isConnected();
   String publicationDiagnostics();

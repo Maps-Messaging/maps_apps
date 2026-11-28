@@ -30,6 +30,11 @@ public final class MqttReplayPublisher implements AutoCloseable {
 
   MqttReplayPublisher(String broker, boolean sessionPerTopic, String sessionPrefix, long sessionIdleMillis,
                       int sessions, int queueDepth, Consumer<ReplayEvent> completed, String mqttVersion) {
+    this(broker, sessionPerTopic, sessionPrefix, sessionIdleMillis, sessions, queueDepth, completed, mqttVersion, 100);
+  }
+
+  MqttReplayPublisher(String broker, boolean sessionPerTopic, String sessionPrefix, long sessionIdleMillis,
+                      int sessions, int queueDepth, Consumer<ReplayEvent> completed, String mqttVersion, int maxInflight) {
     this.broker = broker;
     this.mqttVersion = mqttVersion;
     this.sessionPerTopic = sessionPerTopic;
@@ -48,6 +53,13 @@ public final class MqttReplayPublisher implements AutoCloseable {
           send(client, event);
         }
 
+        public java.util.concurrent.CompletableFuture<Void> publishAsync(ReplayEvent event) throws Exception {
+          return client.publishAsync(event);
+        }
+
+        public int outboundLimit() { return client.outboundLimit(); }
+        public int inFlightCount() { return client.inFlightCount(); }
+
         public String publicationDiagnostics() {
           return client.publicationDiagnostics();
         }
@@ -56,7 +68,7 @@ public final class MqttReplayPublisher implements AutoCloseable {
           closeClient(client);
         }
       };
-    }, completed, mqttVersion);
+    }, completed, mqttVersion, maxInflight);
     if (pool == null) {
       cleanup.scheduleWithFixedDelay(this::closeIdleSessions, interval, interval, TimeUnit.MILLISECONDS);
     }
