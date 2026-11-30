@@ -25,6 +25,9 @@ final class RecorderDumpTrigger implements AutoCloseable {
   private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
   private final Map<Route, Sequence> sequences = new HashMap<>();
   private CompletableFuture<Void> request;
+  private CompletableFuture<Void> finalRequest;
+  private Route firstRoute;
+  private static final long FINAL_RETRY_SECONDS = 120;
 
   RecorderDumpTrigger(URI url) { this.url = url; }
 
@@ -69,35 +72,64 @@ final class RecorderDumpTrigger implements AutoCloseable {
   }
 
   synchronized void finish(ValidationReport report) {
-    if (request != null) return;
+    if (finalRequest != null) return;
+    Route route = null;
+    String expected = null;
     for (ValidationReport.ObserverResult observer : report.observers()) {
       for (ValidationReport.Mismatch mismatch : observer.mismatchSamples()) {
-        trigger(new Route(observer.name(), mismatch.topic()), mismatch.payloadHash(), "final reconciliation mismatch");
-        return;
+        if (route == null || mismatch.expected() > mismatch.received()) {
+          route = new Route(observer.name(), mismatch.topic());
+          expected = mismatch.payloadHash();
+        }
+        if (mismatch.expected() > mismatch.received()) break;
       }
+      if (route != null && expected != null && observer.mismatchSamples().stream()
+          .anyMatch(mismatch -> mismatch.expected() > mismatch.received())) break;
     }
+    if (route == null) route = firstRoute;
+    if (route == null) return;
+    Route finalRoute = route;
+    System.err.printf("Recorder final trigger: observer=%s topic=%s expected=%s%n",
+        finalRoute.observer(), finalRoute.topic(), expected);
+    sequences.clear();
+    // Stop sequence comparison even if final reconciliation is the first trigger.
+    if (request == null) request = CompletableFuture.completedFuture(null);
+    finalRequest = request.thenRunAsync(() -> sendDump(finalRoute, true));
   }
 
   private void trigger(Route route, String expected, String received) {
     System.err.printf("Recorder trigger: observer=%s topic=%s expected=%s received=%s%n",
         route.observer(), route.topic(), expected, received);
+    firstRoute = route;
     sequences.clear();
-    request = CompletableFuture.runAsync(() -> {
-      try {
-        HttpRequest.Builder builder = HttpRequest.newBuilder(dumpUri(url, route.topic())).timeout(Duration.ofSeconds(20));
-        String authorization = System.getenv("MAPS_DEBUG_AUTHORIZATION");
-        if (authorization != null && !authorization.isBlank()) builder.header("Authorization", authorization);
-        HttpResponse<Void> response = client.send(builder.POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.discarding());
-        if (response.statusCode() != 202) {
-          System.err.println("Recorder dump failed: HTTP " + response.statusCode());
+    request = CompletableFuture.runAsync(() -> sendDump(route, false));
+  }
+
+  private void sendDump(Route route, boolean finalDump) {
+    String label = finalDump ? "Recorder final dump" : "Recorder dump";
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(FINAL_RETRY_SECONDS);
+    try {
+      HttpRequest.Builder builder = HttpRequest.newBuilder(dumpUri(url, route.topic())).timeout(Duration.ofSeconds(20));
+      String authorization = System.getenv("MAPS_DEBUG_AUTHORIZATION");
+      if (authorization != null && !authorization.isBlank()) builder.header("Authorization", authorization);
+      HttpRequest post = builder.POST(HttpRequest.BodyPublishers.noBody()).build();
+      while (true) {
+        HttpResponse<Void> response = client.send(post, HttpResponse.BodyHandlers.discarding());
+        if (response.statusCode() == 202) {
+          System.err.println(label + " accepted: HTTP 202 (server writes the dump asynchronously)");
           return;
         }
-        System.err.println("Recorder dump accepted: HTTP 202 (server writes the dump asynchronously)");
-      } catch (Exception failure) {
-        if (failure instanceof InterruptedException) Thread.currentThread().interrupt();
-        System.err.println("Recorder dump failed: " + failure);
+        if (!finalDump || response.statusCode() != 409 || System.nanoTime() >= deadline) {
+          System.err.println(label + " failed: HTTP " + response.statusCode());
+          return;
+        }
+        System.err.println(label + " busy: HTTP 409, retrying in 2 seconds");
+        TimeUnit.SECONDS.sleep(2);
       }
-    });
+    } catch (Exception failure) {
+      if (failure instanceof InterruptedException) Thread.currentThread().interrupt();
+      System.err.println(label + " failed: " + failure);
+    }
   }
 
   static URI dumpUri(URI url, String topic) {
@@ -108,10 +140,10 @@ final class RecorderDumpTrigger implements AutoCloseable {
   @Override
   public void close() {
     CompletableFuture<Void> pending;
-    synchronized (this) { pending = request; }
+    synchronized (this) { pending = finalRequest == null ? request : finalRequest; }
     if (pending != null) {
       try {
-        pending.get(25, TimeUnit.SECONDS);
+        pending.get(finalRequest == null ? 25 : FINAL_RETRY_SECONDS + 50, TimeUnit.SECONDS);
       } catch (InterruptedException failure) {
         Thread.currentThread().interrupt();
       } catch (Exception failure) {
