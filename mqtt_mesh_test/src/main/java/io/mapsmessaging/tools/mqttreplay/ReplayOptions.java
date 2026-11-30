@@ -8,9 +8,12 @@ import java.util.List;
 public record ReplayOptions(Path directory, String broker, double speed, boolean sessionPerTopic,
                             String sessionPrefix, Integer qos, List<String> observeUrls,
                             String observeTopic, long drainMillis, Path report, boolean noDelay,
-                            long sessionIdleMillis, int sessions, int queueDepth, int subscriberSessions, String mqttVersion, int maxInflight, int publishTimeoutSeconds) {
+                            long sessionIdleMillis, int sessions, int queueDepth, int subscriberSessions, String mqttVersion, int maxInflight, int publishTimeoutSeconds, Path extractMissing, Path outputDirectory) {
   public ReplayOptions {
     observeUrls = List.copyOf(observeUrls);
+    if ((extractMissing == null) != (outputDirectory == null)) {
+      throw new IllegalArgumentException("--extract-missing and --output-dir must be supplied together");
+    }
     MqttWireClient.validateVersion(mqttVersion);
     if (publishTimeoutSeconds < 1) {
       throw new IllegalArgumentException("--publish-timeout must be positive");
@@ -21,6 +24,15 @@ public record ReplayOptions(Path directory, String broker, double speed, boolean
     if (subscriberSessions < 1) {
       throw new IllegalArgumentException("--subscriber-sessions must be positive");
     }
+  }
+
+  public ReplayOptions(Path directory, String broker, double speed, boolean sessionPerTopic,
+                       String sessionPrefix, Integer qos, List<String> observeUrls,
+                       String observeTopic, long drainMillis, Path report, boolean noDelay,
+                       long sessionIdleMillis, int sessions, int queueDepth, int subscriberSessions, String mqttVersion, int maxInflight, int publishTimeoutSeconds) {
+    this(directory, broker, speed, sessionPerTopic, sessionPrefix, qos, observeUrls,
+        observeTopic, drainMillis, report, noDelay, sessionIdleMillis, sessions, queueDepth, subscriberSessions,
+        mqttVersion, maxInflight, publishTimeoutSeconds, null, null);
   }
 
   public ReplayOptions(Path directory, String broker, double speed, boolean sessionPerTopic,
@@ -82,6 +94,8 @@ public record ReplayOptions(Path directory, String broker, double speed, boolean
     String observeTopic = "#";
     long drainMillis = 5000;
     Path report = null;
+    Path extractMissing = null;
+    Path outputDirectory = null;
 
     for (int i = 0; i < arguments.length; i++) {
       String option = arguments[i];
@@ -109,13 +123,21 @@ public record ReplayOptions(Path directory, String broker, double speed, boolean
         case "--observe-topic" -> observeTopic = value(arguments, ++i, option);
         case "--drain-ms" -> drainMillis = Long.parseLong(value(arguments, ++i, option));
         case "--report" -> report = Path.of(value(arguments, ++i, option));
+        case "--extract-missing" -> extractMissing = Path.of(value(arguments, ++i, option));
+        case "--output-dir" -> outputDirectory = Path.of(value(arguments, ++i, option));
         default -> throw new IllegalArgumentException("Unknown argument: " + option);
       }
     }
     if (directory == null || !Files.isDirectory(directory)) {
       throw new IllegalArgumentException("--dir must name an existing directory");
     }
-    if (broker == null || broker.isBlank()) {
+    if ((extractMissing == null) != (outputDirectory == null)) {
+      throw new IllegalArgumentException("--extract-missing and --output-dir must be supplied together");
+    }
+    if (extractMissing != null && !Files.isRegularFile(extractMissing)) {
+      throw new IllegalArgumentException("--extract-missing must name an existing validation report");
+    }
+    if (extractMissing == null && (broker == null || broker.isBlank())) {
       throw new IllegalArgumentException("--broker is required");
     }
     if (!Double.isFinite(speed) || speed <= 0) {
@@ -151,7 +173,7 @@ public record ReplayOptions(Path directory, String broker, double speed, boolean
       throw new IllegalArgumentException("--observe-topic must not be blank");
     }
     return new ReplayOptions(directory, broker, speed, sessionPerTopic, sessionPrefix, qos,
-        observeUrls, observeTopic, drainMillis, report, noDelay, sessionIdleMillis, sessions, queueDepth, subscriberSessions, mqttVersion, maxInflight, publishTimeoutSeconds);
+        observeUrls, observeTopic, drainMillis, report, noDelay, sessionIdleMillis, sessions, queueDepth, subscriberSessions, mqttVersion, maxInflight, publishTimeoutSeconds, extractMissing, outputDirectory);
   }
 
   private static String value(String[] arguments, int index, String option) {

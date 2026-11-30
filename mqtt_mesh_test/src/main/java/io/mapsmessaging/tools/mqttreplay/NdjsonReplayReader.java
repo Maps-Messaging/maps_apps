@@ -35,16 +35,7 @@ public final class NdjsonReplayReader implements AutoCloseable {
 
   NdjsonReplayReader(Path directory, Integer qos) throws IOException {
     try {
-      List<Path> files;
-      try (Stream<Path> stream = Files.walk(directory)) {
-        files = stream.filter(Files::isRegularFile)
-            .filter(NdjsonReplayReader::supported)
-            .sorted()
-            .toList();
-      }
-      if (files.isEmpty()) {
-        throw new IOException("No .ndjson or .ndjson.gz files in " + directory);
-      }
+      List<Path> files = inputFiles(directory);
       List<ScanResult> scans = scanFiles(files, qos);
       for (ScanResult scan : scans) {
         for (int level = 0; level < qosCounts.length; level++) {
@@ -81,16 +72,38 @@ public final class NdjsonReplayReader implements AutoCloseable {
     }
   }
 
+  static List<Path> inputFiles(Path directory) throws IOException {
+    try (Stream<Path> stream = Files.walk(directory)) {
+      List<Path> files = stream.filter(Files::isRegularFile)
+          .filter(NdjsonReplayReader::supported)
+          .sorted()
+          .toList();
+      if (files.isEmpty()) {
+        throw new IOException("No .ndjson or .ndjson.gz files in " + directory);
+      }
+      return files;
+    }
+  }
+
+  @FunctionalInterface
+  interface FileScanner<T> {
+    T scan(Path file) throws IOException;
+  }
+
   private static List<ScanResult> scanFiles(List<Path> files, Integer qos) throws IOException {
+    return scanFiles(files, file -> Source.scan(file, qos));
+  }
+
+  static <T> List<T> scanFiles(List<Path> files, FileScanner<T> scanner) throws IOException {
     int workers = Math.min(files.size(), Math.min(Runtime.getRuntime().availableProcessors(), 8));
     ExecutorService executor = Executors.newFixedThreadPool(Math.max(1, workers));
-    List<Future<ScanResult>> futures = new ArrayList<>(files.size());
+    List<Future<T>> futures = new ArrayList<>(files.size());
     try {
       for (Path file : files) {
-        futures.add(executor.submit(() -> Source.scan(file, qos)));
+        futures.add(executor.submit(() -> scanner.scan(file)));
       }
-      List<ScanResult> scans = new ArrayList<>(files.size());
-      for (Future<ScanResult> future : futures) {
+      List<T> scans = new ArrayList<>(files.size());
+      for (Future<T> future : futures) {
         try {
           scans.add(future.get());
         } catch (InterruptedException exception) {
@@ -106,7 +119,7 @@ public final class NdjsonReplayReader implements AutoCloseable {
       }
       return scans;
     } finally {
-      for (Future<ScanResult> future : futures) {
+      for (Future<T> future : futures) {
         future.cancel(true);
       }
       executor.shutdownNow();
@@ -132,6 +145,12 @@ public final class NdjsonReplayReader implements AutoCloseable {
 
   LargestPacket largestPacket() {
     return largestPacket;
+  }
+
+  static BufferedReader open(Path path) throws IOException {
+    return path.toString().toLowerCase(Locale.ROOT).endsWith(".gz")
+        ? new BufferedReader(new InputStreamReader(new GZIPInputStream(Files.newInputStream(path)), StandardCharsets.UTF_8))
+        : Files.newBufferedReader(path, StandardCharsets.UTF_8);
   }
 
   private static boolean supported(Path path) {
@@ -236,11 +255,6 @@ public final class NdjsonReplayReader implements AutoCloseable {
       }
     }
 
-    private static BufferedReader open(Path path) throws IOException {
-      return path.toString().toLowerCase(Locale.ROOT).endsWith(".gz")
-          ? new BufferedReader(new InputStreamReader(new GZIPInputStream(Files.newInputStream(path)), StandardCharsets.UTF_8))
-          : Files.newBufferedReader(path, StandardCharsets.UTF_8);
-    }
 
     boolean advance() throws IOException {
       String line;

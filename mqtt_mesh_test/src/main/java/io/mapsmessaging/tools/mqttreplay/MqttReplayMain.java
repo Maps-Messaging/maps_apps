@@ -7,7 +7,11 @@ public final class MqttReplayMain {
   public static void main(String[] args) {
     try {
       ReplayOptions options = ReplayOptions.parse(args);
-      replay(options);
+      if (options.extractMissing() != null) {
+        MissingEventExtractor.extract(options.directory(), options.extractMissing(), options.outputDirectory());
+      } else {
+        replay(options);
+      }
     } catch (InterruptedException exception) {
       Thread.currentThread().interrupt();
       System.err.println("Replay interrupted");

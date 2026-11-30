@@ -43,3 +43,12 @@ Each observer connects and completes its subscription before the first replay ev
 **Limitations:** MQTT 3.1.1 subscriptions cannot suppress retained messages, so stale retained messages or unrelated traffic can produce unexpected results. No event correlation ID is injected. Identical payloads on the same topic cannot be individually distinguished; counts can hide one loss offset by one duplicate. Memory use grows with outstanding unmatched topic/payload keys, not all successfully matched keys. Large delivery backlogs or unrelated traffic may still require memory profiling. Snapshotting occurs after the drain period; late arrivals count as missing. The tool does not determine topology, individual message routes or MAVLink command equivalence.
 
 The original logger JSON conversion limitation remains: arbitrary binary payloads, original JSON whitespace, MQTT v5 properties and upstream client IDs are not recoverable from the recorded JSON alone. Use an isolated broker/test mesh before replaying operational commands or retained state.
+
+## Extract missing events for targeted replay
+
+```bash
+maps-mqtt-mesh-test --dir /data/repmus --extract-missing results.json --output-dir /data/repmus-failed
+maps-mqtt-mesh-test --dir /data/repmus-failed --broker tcp://localhost:1883 --no-delay --qos 1 --observe tcp://localhost:1883
+```
+
+Extraction is offline; no broker is required or contacted. Supply a JSON validation report (including per-session samples when available) and a new output directory outside the source directory. The parallel input scan copies every original record whose exact topic and reconstructed SHA-256 payload hash match a missing sample. Repeated occurrences are retained, but duplicate report keys are not multiplied. Relative source paths, gzip/plain format, original timestamps, QoS and retain flags are preserved. Only matched files are created. The tool reports source occurrence counts and missing keys not located; capped report samples may omit other failures. If extraction fails, discard the partially populated output directory before retrying. This mode does not change normal replay or subscription QoS.
