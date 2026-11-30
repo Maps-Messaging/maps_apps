@@ -14,8 +14,12 @@ final class ReplayValidationEngine {
   private final LongAdder sent = new LongAdder();
 
   ReplayValidationEngine(List<String> observerNames) {
+    this(observerNames, false);
+  }
+
+  ReplayValidationEngine(List<String> observerNames, boolean verifyCounts) {
     for (String name : observerNames) {
-      if (observers.putIfAbsent(name, new ObserverState()) != null) {
+      if (observers.putIfAbsent(name, new ObserverState(verifyCounts)) != null) {
         throw new IllegalArgumentException("Duplicate observer name: " + name);
       }
     }
@@ -29,6 +33,9 @@ final class ReplayValidationEngine {
     MessageKey key = MessageKey.of(topic, payload);
     for (String target : targets) {
       ObserverState observer = observers.get(target);
+      if (observer.cumulative != null) {
+        observer.cumulative.computeIfAbsent(key, ignored -> new EventCounter()).published.increment();
+      }
       observer.expected.increment();
       observer.pending.compute(key, (ignored, count) -> {
         long previous = count == null ? 0 : count;
@@ -48,6 +55,9 @@ final class ReplayValidationEngine {
       throw new IllegalArgumentException("Unknown observer: " + observerName);
     }
     MessageKey key = MessageKey.of(topic, payload);
+    if (observer.cumulative != null) {
+      observer.cumulative.computeIfAbsent(key, ignored -> new EventCounter()).received.increment();
+    }
     observer.pending.compute(key, (ignored, count) -> {
       long previous = count == null ? 0 : count;
       if (previous > 0) {
@@ -110,7 +120,73 @@ final class ReplayValidationEngine {
     return observer.pending.size();
   }
 
+  List<CountVerification> verifyCounts() {
+    List<CountVerification> results = new ArrayList<>();
+    for (Map.Entry<String, ObserverState> entry : observers.entrySet()) {
+      ObserverState observer = entry.getValue();
+      if (observer.cumulative == null) {
+        continue;
+      }
+      long published = 0;
+      long received = 0;
+      long matched = 0;
+      long missing = 0;
+      long unexpected = 0;
+      long disagreements = 0;
+      List<CountDifference> differences = new ArrayList<>();
+      for (Map.Entry<MessageKey, EventCounter> item : observer.cumulative.entrySet()) {
+        MessageKey key = item.getKey();
+        long pub = item.getValue().published.sum();
+        long sub = item.getValue().received.sum();
+        long difference = pub - sub;
+        long pending = observer.pending.getOrDefault(key, 0L);
+        published += pub;
+        received += sub;
+        matched += Math.min(pub, sub);
+        missing += Math.max(0L, difference);
+        unexpected += Math.max(0L, -difference);
+        if (difference != pending) {
+          disagreements++;
+        }
+        if (difference != 0 || difference != pending) {
+          differences.add(new CountDifference(key.topic(), key.payloadHash(), pub, sub, pending));
+        }
+      }
+      for (Map.Entry<MessageKey, Long> item : observer.pending.entrySet()) {
+        if (!observer.cumulative.containsKey(item.getKey())) {
+          disagreements++;
+          differences.add(new CountDifference(item.getKey().topic(), item.getKey().payloadHash(), 0, 0, item.getValue()));
+        }
+      }
+      results.add(new CountVerification(entry.getKey(), published, received, matched, missing, unexpected,
+          observer.cumulative.size(), disagreements, List.copyOf(differences)));
+    }
+    return List.copyOf(results);
+  }
+
+  record CountDifference(String topic, String payloadHash, long published, long received, long pending) {
+  }
+
+  record CountVerification(String name, long published, long received, long matched, long missing, long unexpected,
+                           long keys, long disagreements, List<CountDifference> differences) {
+    boolean agrees(ValidationReport.ObserverResult result) {
+      return disagreements == 0 && received == result.received() && matched == result.matched()
+          && missing == result.missing() && unexpected == result.unexpected();
+    }
+  }
+
+  private static final class EventCounter {
+    private final LongAdder published = new LongAdder();
+    private final LongAdder received = new LongAdder();
+  }
+
   private static final class ObserverState {
+    private final ConcurrentHashMap<MessageKey, EventCounter> cumulative;
+
+    private ObserverState(boolean verifyCounts) {
+      cumulative = verifyCounts ? new ConcurrentHashMap<>() : null;
+    }
+
     private final ConcurrentHashMap<MessageKey, Long> pending = new ConcurrentHashMap<>();
     private final LongAdder expected = new LongAdder();
     private final LongAdder received = new LongAdder();

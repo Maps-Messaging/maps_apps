@@ -108,6 +108,78 @@ class ReplayValidationEngineTest {
   }
 
   @Test
+  void verifiesConcurrentRepeatedOccurrencesWithoutRemovingCounters() throws Exception {
+    ReplayValidationEngine engine = new ReplayValidationEngine(List.of("s1"), true);
+    int iterations = 100000;
+    byte[] payload = data("repeat");
+    engine.received("s1", "/a", payload);
+    try (java.util.concurrent.ExecutorService executor = java.util.concurrent.Executors.newFixedThreadPool(4)) {
+      java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+      java.util.concurrent.Future<?> p1 = executor.submit(() -> {
+        start.await();
+        for (int i = 0; i < iterations; i++) {
+          engine.published("/a", payload);
+        }
+        return null;
+      });
+      java.util.concurrent.Future<?> p2 = executor.submit(() -> {
+        start.await();
+        for (int i = 0; i < iterations; i++) {
+          engine.published("/a", payload);
+        }
+        return null;
+      });
+      java.util.concurrent.Future<?> s1 = executor.submit(() -> {
+        start.await();
+        for (int i = 0; i < iterations; i++) {
+          engine.received("s1", "/a", payload);
+        }
+        return null;
+      });
+      java.util.concurrent.Future<?> s2 = executor.submit(() -> {
+        start.await();
+        for (int i = 0; i < iterations - 4; i++) {
+          engine.received("s1", "/a", payload);
+        }
+        return null;
+      });
+      start.countDown();
+      p1.get();
+      p2.get();
+      s1.get();
+      s2.get();
+    }
+    ReplayValidationEngine.CountVerification counts = engine.verifyCounts().get(0);
+    assertEquals(200000, counts.published());
+    assertEquals(199997, counts.received());
+    assertEquals(3, counts.missing());
+    assertEquals(1, counts.keys());
+    assertEquals(0, counts.disagreements());
+    assertTrue(counts.agrees(engine.snapshot(Map.of()).observers().get(0)));
+    for (int i = 0; i < 3; i++) {
+      engine.received("s1", "/a", payload);
+    }
+    assertEquals(0, engine.pendingKeyCount("s1"));
+    assertEquals(1, engine.verifyCounts().get(0).keys());
+    assertEquals(200000, engine.verifyCounts().get(0).matched());
+  }
+
+  @Test
+  void verifiesUnexpectedAndIndependentObserverCounts() {
+    ReplayValidationEngine engine = new ReplayValidationEngine(List.of("s1", "s2"), true);
+    engine.published("/a", data("x"), List.of("s1"));
+    engine.received("s1", "/a", data("x"));
+    engine.received("s2", "/a", data("x"));
+    List<ReplayValidationEngine.CountVerification> checks = engine.verifyCounts();
+    assertEquals(1, checks.get(0).matched());
+    assertEquals(0, checks.get(0).missing());
+    assertEquals(1, checks.get(1).unexpected());
+    assertEquals(0, checks.get(1).published());
+    assertTrue(checks.get(1).agrees(engine.snapshot(Map.of()).observers().get(1)));
+    assertTrue(new ReplayValidationEngine(List.of("s1")).verifyCounts().isEmpty());
+  }
+
+  @Test
   void recordsObserverErrors() {
     ReplayValidationEngine engine = new ReplayValidationEngine(List.of("s1"));
     ValidationReport.ObserverResult result = engine.snapshot(Map.of("s1", "Connection lost")).observers().get(0);

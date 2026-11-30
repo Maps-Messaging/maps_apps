@@ -39,7 +39,7 @@ final class ValidationCoordinator implements AutoCloseable {
         }
       }
     }
-    engine = new ReplayValidationEngine(names);
+    engine = new ReplayValidationEngine(names, options.verifyCounts());
     if (!assignments.isEmpty()) {
       reportAllocation(counts);
     }
@@ -143,6 +143,24 @@ final class ValidationCoordinator implements AutoCloseable {
       errors.put(names.get(i), client.failure() == null && !client.connected() ? "MQTT " + options.mqttVersion() + ": Disconnected" : client.failure());
     }
     ValidationReport individual = engine.snapshot(errors);
+    if (options.verifyCounts()) {
+      List<ReplayValidationEngine.CountVerification> checks = engine.verifyCounts();
+      for (int i = 0; i < checks.size(); i++) {
+        ReplayValidationEngine.CountVerification check = checks.get(i);
+        ValidationReport.ObserverResult original = individual.observers().get(i);
+        System.out.printf("Independent counts %s: published=%,d received=%,d matched=%,d missing=%,d unexpected=%,d keys=%,d disagreements=%,d agrees=%s%n",
+            check.name(), check.published(), check.received(), check.matched(), check.missing(), check.unexpected(),
+            check.keys(), check.disagreements(), check.agrees(original));
+        for (ReplayValidationEngine.CountDifference difference : check.differences()) {
+          System.out.printf("Independent key %s topic=%s hash=%s published=%,d received=%,d pending=%,d%n",
+              check.name(), difference.topic(), difference.payloadHash(), difference.published(), difference.received(), difference.pending());
+        }
+        if (!check.agrees(original)) {
+          System.err.println("WARNING: independent counts disagree with signed-count validation for " + check.name()
+              + "; late receive callbacks during the final snapshot may also cause disagreement");
+        }
+      }
+    }
     List<ValidationReport.SessionResult> sessions = new ArrayList<>();
     List<ValidationReport.ObserverResult> observers = new ArrayList<>();
     List<ReplayValidationEngine.ObserverProgress> progress = engine.progress();

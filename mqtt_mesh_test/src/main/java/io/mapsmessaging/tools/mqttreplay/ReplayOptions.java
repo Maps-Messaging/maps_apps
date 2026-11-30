@@ -8,7 +8,7 @@ import java.util.List;
 public record ReplayOptions(Path directory, String broker, double speed, boolean sessionPerTopic,
                             String sessionPrefix, Integer qos, List<String> observeUrls,
                             String observeTopic, long drainMillis, Path report, boolean noDelay,
-                            long sessionIdleMillis, int sessions, int queueDepth, int subscriberSessions, String mqttVersion, int maxInflight, int publishTimeoutSeconds, Path extractMissing, Path outputDirectory) {
+                            long sessionIdleMillis, int sessions, int queueDepth, int subscriberSessions, String mqttVersion, int maxInflight, int publishTimeoutSeconds, Path extractMissing, Path outputDirectory, boolean verifyCounts) {
   public ReplayOptions {
     observeUrls = List.copyOf(observeUrls);
     if ((extractMissing == null) != (outputDirectory == null)) {
@@ -24,6 +24,16 @@ public record ReplayOptions(Path directory, String broker, double speed, boolean
     if (subscriberSessions < 1) {
       throw new IllegalArgumentException("--subscriber-sessions must be positive");
     }
+  }
+
+  public ReplayOptions(Path directory, String broker, double speed, boolean sessionPerTopic,
+                       String sessionPrefix, Integer qos, List<String> observeUrls,
+                       String observeTopic, long drainMillis, Path report, boolean noDelay,
+                       long sessionIdleMillis, int sessions, int queueDepth, int subscriberSessions, String mqttVersion, int maxInflight,
+                       int publishTimeoutSeconds, Path extractMissing, Path outputDirectory) {
+    this(directory, broker, speed, sessionPerTopic, sessionPrefix, qos, observeUrls,
+        observeTopic, drainMillis, report, noDelay, sessionIdleMillis, sessions, queueDepth, subscriberSessions,
+        mqttVersion, maxInflight, publishTimeoutSeconds, extractMissing, outputDirectory, false);
   }
 
   public ReplayOptions(Path directory, String broker, double speed, boolean sessionPerTopic,
@@ -96,6 +106,7 @@ public record ReplayOptions(Path directory, String broker, double speed, boolean
     Path report = null;
     Path extractMissing = null;
     Path outputDirectory = null;
+    boolean verifyCounts = false;
 
     for (int i = 0; i < arguments.length; i++) {
       String option = arguments[i];
@@ -125,6 +136,7 @@ public record ReplayOptions(Path directory, String broker, double speed, boolean
         case "--report" -> report = Path.of(value(arguments, ++i, option));
         case "--extract-missing" -> extractMissing = Path.of(value(arguments, ++i, option));
         case "--output-dir" -> outputDirectory = Path.of(value(arguments, ++i, option));
+        case "--verify-counts" -> verifyCounts = true;
         default -> throw new IllegalArgumentException("Unknown argument: " + option);
       }
     }
@@ -173,7 +185,7 @@ public record ReplayOptions(Path directory, String broker, double speed, boolean
       throw new IllegalArgumentException("--observe-topic must not be blank");
     }
     return new ReplayOptions(directory, broker, speed, sessionPerTopic, sessionPrefix, qos,
-        observeUrls, observeTopic, drainMillis, report, noDelay, sessionIdleMillis, sessions, queueDepth, subscriberSessions, mqttVersion, maxInflight, publishTimeoutSeconds, extractMissing, outputDirectory);
+        observeUrls, observeTopic, drainMillis, report, noDelay, sessionIdleMillis, sessions, queueDepth, subscriberSessions, mqttVersion, maxInflight, publishTimeoutSeconds, extractMissing, outputDirectory, verifyCounts);
   }
 
   private static String value(String[] arguments, int index, String option) {
