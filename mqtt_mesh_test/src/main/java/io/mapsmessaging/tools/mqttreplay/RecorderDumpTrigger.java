@@ -1,12 +1,9 @@
 package io.mapsmessaging.tools.mqttreplay;
 
-import com.google.gson.Gson;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.HashMap;
@@ -17,7 +14,6 @@ import java.util.concurrent.TimeUnit;
 
 final class RecorderDumpTrigger implements AutoCloseable {
   private record Route(String observer, String topic) {}
-  private record DumpRequest(String topic) {}
   private static final class Sequence {
     final ArrayDeque<String> expected = new ArrayDeque<>();
     final ArrayDeque<String> received = new ArrayDeque<>();
@@ -86,19 +82,15 @@ final class RecorderDumpTrigger implements AutoCloseable {
     sequences.clear();
     request = CompletableFuture.runAsync(() -> {
       try {
-        HttpRequest.Builder builder = HttpRequest.newBuilder(url).timeout(Duration.ofSeconds(20))
-            .header("Content-Type", "application/json");
+        HttpRequest.Builder builder = HttpRequest.newBuilder(url).timeout(Duration.ofSeconds(20));
         String authorization = System.getenv("MAPS_DEBUG_AUTHORIZATION");
         if (authorization != null && !authorization.isBlank()) builder.header("Authorization", authorization);
-        HttpResponse<String> response = client.send(builder.POST(HttpRequest.BodyPublishers.ofString(
-            new Gson().toJson(new DumpRequest(route.topic())))).build(), HttpResponse.BodyHandlers.ofString());
-        if (response.statusCode() / 100 != 2) {
+        HttpResponse<Void> response = client.send(builder.POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.discarding());
+        if (response.statusCode() != 202) {
           System.err.println("Recorder dump failed: HTTP " + response.statusCode());
           return;
         }
-        Path file = Files.createTempFile(Path.of("."), "message-integrity-", ".json");
-        Files.writeString(file, response.body());
-        System.err.println("Recorder dump saved: " + file.toAbsolutePath());
+        System.err.println("Recorder dump accepted: HTTP 202 (server writes the dump asynchronously)");
       } catch (Exception failure) {
         if (failure instanceof InterruptedException) Thread.currentThread().interrupt();
         System.err.println("Recorder dump failed: " + failure);
