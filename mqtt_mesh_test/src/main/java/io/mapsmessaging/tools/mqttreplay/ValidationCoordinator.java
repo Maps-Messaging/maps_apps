@@ -41,7 +41,7 @@ final class ValidationCoordinator implements AutoCloseable {
       }
     }
     engine = new ReplayValidationEngine(names, options.verifyCounts());
-    diagnostic = RecorderDumpTrigger.fromProperties();
+    diagnostic = RecorderDumpTrigger.fromUrl(options.dumpUrl());
     engine.setDiagnostic(diagnostic);
     if (!assignments.isEmpty()) {
       reportAllocation(counts);

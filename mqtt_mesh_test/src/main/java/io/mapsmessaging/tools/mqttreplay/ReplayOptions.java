@@ -1,5 +1,6 @@
 package io.mapsmessaging.tools.mqttreplay;
 
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -8,9 +9,13 @@ import java.util.List;
 public record ReplayOptions(Path directory, String broker, double speed, boolean sessionPerTopic,
                             String sessionPrefix, Integer qos, List<String> observeUrls,
                             String observeTopic, long drainMillis, Path report, boolean noDelay,
-                            long sessionIdleMillis, int sessions, int queueDepth, int subscriberSessions, String mqttVersion, int maxInflight, int publishTimeoutSeconds, Path extractMissing, Path outputDirectory, boolean verifyCounts) {
+                            long sessionIdleMillis, int sessions, int queueDepth, int subscriberSessions, String mqttVersion, int maxInflight, int publishTimeoutSeconds, Path extractMissing, Path outputDirectory, boolean verifyCounts, URI dumpUrl) {
   public ReplayOptions {
     observeUrls = List.copyOf(observeUrls);
+    if (dumpUrl != null && (!("http".equalsIgnoreCase(dumpUrl.getScheme()) || "https".equalsIgnoreCase(dumpUrl.getScheme()))
+        || dumpUrl.getHost() == null || dumpUrl.getFragment() != null || dumpUrl.getUserInfo() != null)) {
+      throw new IllegalArgumentException("--dump-url must be an absolute HTTP or HTTPS URL without credentials or fragment");
+    }
     if ((extractMissing == null) != (outputDirectory == null)) {
       throw new IllegalArgumentException("--extract-missing and --output-dir must be supplied together");
     }
@@ -24,6 +29,16 @@ public record ReplayOptions(Path directory, String broker, double speed, boolean
     if (subscriberSessions < 1) {
       throw new IllegalArgumentException("--subscriber-sessions must be positive");
     }
+  }
+
+  public ReplayOptions(Path directory, String broker, double speed, boolean sessionPerTopic,
+                       String sessionPrefix, Integer qos, List<String> observeUrls,
+                       String observeTopic, long drainMillis, Path report, boolean noDelay,
+                       long sessionIdleMillis, int sessions, int queueDepth, int subscriberSessions, String mqttVersion, int maxInflight,
+                       int publishTimeoutSeconds, Path extractMissing, Path outputDirectory, boolean verifyCounts) {
+    this(directory, broker, speed, sessionPerTopic, sessionPrefix, qos, observeUrls,
+        observeTopic, drainMillis, report, noDelay, sessionIdleMillis, sessions, queueDepth, subscriberSessions,
+        mqttVersion, maxInflight, publishTimeoutSeconds, extractMissing, outputDirectory, verifyCounts, null);
   }
 
   public ReplayOptions(Path directory, String broker, double speed, boolean sessionPerTopic,
@@ -107,6 +122,7 @@ public record ReplayOptions(Path directory, String broker, double speed, boolean
     Path extractMissing = null;
     Path outputDirectory = null;
     boolean verifyCounts = false;
+    URI dumpUrl = null;
 
     for (int i = 0; i < arguments.length; i++) {
       String option = arguments[i];
@@ -137,6 +153,7 @@ public record ReplayOptions(Path directory, String broker, double speed, boolean
         case "--extract-missing" -> extractMissing = Path.of(value(arguments, ++i, option));
         case "--output-dir" -> outputDirectory = Path.of(value(arguments, ++i, option));
         case "--verify-counts" -> verifyCounts = true;
+        case "--dump-url" -> dumpUrl = URI.create(value(arguments, ++i, option));
         default -> throw new IllegalArgumentException("Unknown argument: " + option);
       }
     }
@@ -185,7 +202,7 @@ public record ReplayOptions(Path directory, String broker, double speed, boolean
       throw new IllegalArgumentException("--observe-topic must not be blank");
     }
     return new ReplayOptions(directory, broker, speed, sessionPerTopic, sessionPrefix, qos,
-        observeUrls, observeTopic, drainMillis, report, noDelay, sessionIdleMillis, sessions, queueDepth, subscriberSessions, mqttVersion, maxInflight, publishTimeoutSeconds, extractMissing, outputDirectory, verifyCounts);
+        observeUrls, observeTopic, drainMillis, report, noDelay, sessionIdleMillis, sessions, queueDepth, subscriberSessions, mqttVersion, maxInflight, publishTimeoutSeconds, extractMissing, outputDirectory, verifyCounts, dumpUrl);
   }
 
   private static String value(String[] arguments, int index, String option) {

@@ -30,9 +30,13 @@ final class RecorderDumpTrigger implements AutoCloseable {
 
   RecorderDumpTrigger(URI url) { this.url = url; }
 
-  static RecorderDumpTrigger fromProperties() {
-    String url = System.getProperty("maps.debug.dumpUrl");
-    return url == null || url.isBlank() ? null : new RecorderDumpTrigger(URI.create(url));
+  static RecorderDumpTrigger fromUrl(URI url) {
+    if (url == null) {
+      System.out.println("Recorder REST trigger disabled (no --dump-url supplied)");
+      return null;
+    }
+    System.out.println("Recorder REST trigger enabled: " + url);
+    return new RecorderDumpTrigger(url);
   }
 
   synchronized void submitted(MessageKey key, List<String> targets) {
