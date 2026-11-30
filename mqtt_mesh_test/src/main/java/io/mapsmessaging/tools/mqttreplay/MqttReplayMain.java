@@ -29,10 +29,11 @@ public final class MqttReplayMain {
 
   static void replay(ReplayOptions options) throws Exception {
     System.out.println("MQTT protocol version: " + options.mqttVersion());
+    System.out.println("RETAIN mode: " + options.retainMode().name().toLowerCase(java.util.Locale.ROOT));
     long count = 0;
     long lastCompleted = 0;
     ReplayScheduler scheduler = new ReplayScheduler(options.speed(), options.noDelay());
-    try (NdjsonReplayReader reader = new NdjsonReplayReader(options.directory(), options.qos());
+    try (NdjsonReplayReader reader = new NdjsonReplayReader(options.directory(), options.qos(), options.retainMode());
          ValidationCoordinator validation = new ValidationCoordinator(options, reader.topicCounts());
          MqttReplayPublisher publisher = new MqttReplayPublisher(options.broker(), options.sessionPerTopic(), options.sessionPrefix(), options.sessionIdleMillis(), options.sessions(), options.queueDepth(),
              event -> {

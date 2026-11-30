@@ -34,9 +34,13 @@ public final class NdjsonReplayReader implements AutoCloseable {
           .thenComparingInt(source -> source.index));
 
   NdjsonReplayReader(Path directory, Integer qos) throws IOException {
+    this(directory, qos, RetainMode.ORIGINAL);
+  }
+
+  NdjsonReplayReader(Path directory, Integer qos, RetainMode retainMode) throws IOException {
     try {
       List<Path> files = inputFiles(directory);
-      List<ScanResult> scans = scanFiles(files, qos);
+      List<ScanResult> scans = scanFiles(files, qos, retainMode);
       for (ScanResult scan : scans) {
         for (int level = 0; level < qosCounts.length; level++) {
           qosCounts[level] += scan.qosCounts()[level];
@@ -54,7 +58,7 @@ public final class NdjsonReplayReader implements AutoCloseable {
       }
       for (int i = 0; i < files.size(); i++) {
         Path file = files.get(i);
-        Source source = new Source(file, sources.size(), qos, scans.get(i).totalRecords());
+        Source source = new Source(file, sources.size(), qos, retainMode, scans.get(i).totalRecords());
         System.out.printf("Opening replay log %d/%d: %s (%,d records)%n",
             source.index + 1, files.size(), file, source.totalRecords);
         sources.add(source);
@@ -90,8 +94,8 @@ public final class NdjsonReplayReader implements AutoCloseable {
     T scan(Path file) throws IOException;
   }
 
-  private static List<ScanResult> scanFiles(List<Path> files, Integer qos) throws IOException {
-    return scanFiles(files, file -> Source.scan(file, qos));
+  private static List<ScanResult> scanFiles(List<Path> files, Integer qos, RetainMode retainMode) throws IOException {
+    return scanFiles(files, file -> Source.scan(file, qos, retainMode));
   }
 
   static <T> List<T> scanFiles(List<Path> files, FileScanner<T> scanner) throws IOException {
@@ -208,6 +212,7 @@ public final class NdjsonReplayReader implements AutoCloseable {
     private final Path path;
     private final int index;
     private final Integer qos;
+    private final RetainMode retainMode;
     private final BufferedReader reader;
     private final long totalRecords;
     private long lineNumber;
@@ -215,15 +220,16 @@ public final class NdjsonReplayReader implements AutoCloseable {
     private long skippedRecords;
     private ReplayEvent current;
 
-    Source(Path path, int index, Integer qos, long totalRecords) throws IOException {
+    Source(Path path, int index, Integer qos, RetainMode retainMode, long totalRecords) throws IOException {
       this.path = path;
       this.index = index;
       this.qos = qos;
+      this.retainMode = retainMode;
       this.totalRecords = totalRecords;
       this.reader = open(path);
     }
 
-    private static ScanResult scan(Path path, Integer qos) throws IOException {
+    private static ScanResult scan(Path path, Integer qos, RetainMode retainMode) throws IOException {
       try (BufferedReader counter = open(path)) {
         long count = 0;
         long lineNumber = 0;
@@ -236,7 +242,7 @@ public final class NdjsonReplayReader implements AutoCloseable {
           if (!line.isBlank()) {
             count++;
             try {
-              ReplayEvent event = NdjsonReplayDecoder.decode(line, qos);
+              ReplayEvent event = NdjsonReplayDecoder.decode(line, qos, retainMode);
               counts.merge(event.topic(), 1L, Long::sum);
               qosCounts[event.qos()]++;
               long bytes = packetBytes(event);
@@ -265,7 +271,7 @@ public final class NdjsonReplayReader implements AutoCloseable {
         }
         recordsRead++;
         try {
-          current = NdjsonReplayDecoder.decode(line, qos);
+          current = NdjsonReplayDecoder.decode(line, qos, retainMode);
         } catch (RuntimeException exception) {
           skippedRecords++;
           String reason = exception.getMessage();

@@ -12,6 +12,10 @@ final class NdjsonReplayDecoder {
   }
 
   static ReplayEvent decode(String line, Integer qosOverride) {
+    return decode(line, qosOverride, RetainMode.ORIGINAL);
+  }
+
+  static ReplayEvent decode(String line, Integer qosOverride, RetainMode retainMode) {
     JsonObject record = JsonParser.parseString(line).getAsJsonObject();
     if (!present(record, "topic") || record.get("topic").getAsString().isBlank()) {
       throw new IllegalArgumentException("Missing topic");
@@ -67,7 +71,13 @@ final class NdjsonReplayDecoder {
       }
       qos = qosOverride;
     }
-    return new ReplayEvent(timestamp, topic, bytes, qos);
+    boolean retain = switch (retainMode) {
+      case ORIGINAL -> present(record, "retain") ? record.get("retain").getAsBoolean()
+          : present(record, "retained") && record.get("retained").getAsBoolean();
+      case FALSE -> false;
+      case TRUE -> true;
+    };
+    return new ReplayEvent(timestamp, topic, bytes, qos, retain);
   }
 
   private static boolean present(JsonObject record, String field) {

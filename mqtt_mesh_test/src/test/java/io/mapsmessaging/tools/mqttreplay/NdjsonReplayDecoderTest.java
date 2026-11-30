@@ -30,7 +30,7 @@ class NdjsonReplayDecoderTest {
   }
 
   @Test
-  void preservesBinaryOpaqueDataIgnoringRetainFlag() {
+  void preservesBinaryOpaqueDataAndRetainFlag() {
     byte[] payload = {0, (byte) 0xff, (byte) 0xfe, 42, 0};
     String line = "{\"topic\":\"sensor/data\",\"receivedTimestamp\":\"2026-09-01T00:00:00Z\","
         + "\"qualityOfService\":\"EXACTLY_ONCE\",\"retain\":true,\"opaqueData\":\""
@@ -38,6 +38,7 @@ class NdjsonReplayDecoderTest {
     ReplayEvent event = NdjsonReplayDecoder.decode(line, null);
     assertArrayEquals(payload, event.payload());
     assertEquals(2, event.qos());
+    assertTrue(event.retain());
   }
 
   @Test
@@ -57,7 +58,22 @@ class NdjsonReplayDecoderTest {
             + "\"qos\":\"AT_LEAST_ONCE\",\"retained\":true,\"payload\":{\"value\":42}}", null);
     assertArrayEquals("{\"value\":42}".getBytes(StandardCharsets.UTF_8), event.payload());
     assertEquals(1, event.qos());
+    assertTrue(event.retain());
   }
+  @Test
+  void retainModesPreserveOrOverrideRecordedFlag() {
+    String prefix = "{\"topic\":\"a\",\"receivedTimestamp\":\"2026-09-01T00:00:00Z\",\"payload\":1";
+    String[] fields = {"", ",\"retain\":false", ",\"retain\":true",
+        ",\"retained\":true", ",\"retain\":false,\"retained\":true", ",\"retain\":null"};
+    boolean[] expected = {false, false, true, true, false, false};
+    for (int i = 0; i < fields.length; i++) {
+      String line = prefix + fields[i] + "}";
+      assertEquals(expected[i], NdjsonReplayDecoder.decode(line, null).retain());
+      assertEquals(false, NdjsonReplayDecoder.decode(line, 1, RetainMode.FALSE).retain());
+      assertEquals(true, NdjsonReplayDecoder.decode(line, 1, RetainMode.TRUE).retain());
+    }
+  }
+
   @Test
   void explicitQosOverridesRecordedQos() {
     String prefix = "{\"topic\":\"a\",\"receivedTimestamp\":\"2026-09-01T00:00:00Z\",\"payload\":1";

@@ -24,6 +24,22 @@ class ReplayObserverOptionsTest {
   }
 
   @Test
+  void defaultsToOriginalRetainAndAcceptsExplicitModes() {
+    assertEquals(RetainMode.ORIGINAL, ReplayOptions.parse(new String[]{
+        "--dir", directory.toString(), "--broker", "tcp://localhost:1883"}).retainMode());
+    String[] values = {"original", "false", "true"};
+    RetainMode[] modes = {RetainMode.ORIGINAL, RetainMode.FALSE, RetainMode.TRUE};
+    for (int i = 0; i < values.length; i++) {
+      assertEquals(modes[i], ReplayOptions.parse(new String[]{
+          "--dir", directory.toString(), "--broker", "tcp://localhost:1883", "--retain", values[i]}).retainMode());
+    }
+    assertThrows(IllegalArgumentException.class, () -> ReplayOptions.parse(new String[]{
+        "--dir", directory.toString(), "--broker", "tcp://localhost:1883", "--retain", "invalid"}));
+    assertThrows(IllegalArgumentException.class, () -> ReplayOptions.parse(new String[]{
+        "--dir", directory.toString(), "--broker", "tcp://localhost:1883", "--retain"}));
+  }
+
+  @Test
   void supportsMultipleIndependentObservers() {
     ReplayOptions options = ReplayOptions.parse(new String[]{
         "--dir", directory.toString(), "--broker", "tcp://s1:1883",
