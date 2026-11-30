@@ -125,8 +125,8 @@ class MqttReplayMainTest {
 
   @Test
   void includesMqttRemainingLengthEncodingBoundary() {
-    ReplayEvent shortEvent = new ReplayEvent(Instant.EPOCH, "a", new byte[124], 0, false);
-    ReplayEvent longEvent = new ReplayEvent(Instant.EPOCH, "a", new byte[125], 0, false);
+    ReplayEvent shortEvent = new ReplayEvent(Instant.EPOCH, "a", new byte[124], 0);
+    ReplayEvent longEvent = new ReplayEvent(Instant.EPOCH, "a", new byte[125], 0);
     assertEquals(129L, NdjsonReplayReader.packetBytes(shortEvent));
     assertEquals(131L, NdjsonReplayReader.packetBytes(longEvent));
   }

@@ -2,7 +2,6 @@ package io.mapsmessaging.tools.mqttreplay;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
@@ -28,11 +27,10 @@ class NdjsonReplayDecoderTest {
     assertEquals(Instant.parse("2026-08-18T11:18:28.536304603Z"), event.timestamp());
     assertArrayEquals("route-1787051904-72833-1".getBytes(StandardCharsets.UTF_8), event.payload());
     assertEquals(0, event.qos());
-    assertFalse(event.retained());
   }
 
   @Test
-  void preservesBinaryOpaqueDataAndRetainFlag() {
+  void preservesBinaryOpaqueDataIgnoringRetainFlag() {
     byte[] payload = {0, (byte) 0xff, (byte) 0xfe, 42, 0};
     String line = "{\"topic\":\"sensor/data\",\"receivedTimestamp\":\"2026-09-01T00:00:00Z\","
         + "\"qualityOfService\":\"EXACTLY_ONCE\",\"retain\":true,\"opaqueData\":\""
@@ -40,7 +38,6 @@ class NdjsonReplayDecoderTest {
     ReplayEvent event = NdjsonReplayDecoder.decode(line, null);
     assertArrayEquals(payload, event.payload());
     assertEquals(2, event.qos());
-    assertTrue(event.retained());
   }
 
   @Test
@@ -60,7 +57,6 @@ class NdjsonReplayDecoderTest {
             + "\"qos\":\"AT_LEAST_ONCE\",\"retained\":true,\"payload\":{\"value\":42}}", null);
     assertArrayEquals("{\"value\":42}".getBytes(StandardCharsets.UTF_8), event.payload());
     assertEquals(1, event.qos());
-    assertTrue(event.retained());
   }
   @Test
   void explicitQosOverridesRecordedQos() {

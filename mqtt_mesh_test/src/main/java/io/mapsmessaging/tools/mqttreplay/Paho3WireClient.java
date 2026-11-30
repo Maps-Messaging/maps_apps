@@ -73,7 +73,7 @@ final class Paho3WireClient implements MqttWireClient {
 
   public CompletableFuture<Void> publishAsync(ReplayEvent event) throws Exception {
     CompletableFuture<Void> result = new CompletableFuture<>();
-    client.publish(event.topic(), event.payload(), event.qos(), event.retained(), null, new IMqttActionListener() {
+    client.publish(event.topic(), event.payload(), event.qos(), false, null, new IMqttActionListener() {
       public void onSuccess(IMqttToken token) {
         result.complete(null);
       }

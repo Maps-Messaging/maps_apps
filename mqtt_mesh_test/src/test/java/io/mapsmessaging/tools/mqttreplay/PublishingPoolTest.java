@@ -22,7 +22,7 @@ class PublishingPoolTest {
   @TempDir Path directory;
 
   private static ReplayEvent event(String topic, int value) {
-    return new ReplayEvent(Instant.EPOCH, topic, new byte[]{(byte) value}, 0, false);
+    return new ReplayEvent(Instant.EPOCH, topic, new byte[]{(byte) value}, 0);
   }
 
   @Test

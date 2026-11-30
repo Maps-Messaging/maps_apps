@@ -67,9 +67,7 @@ final class NdjsonReplayDecoder {
       }
       qos = qosOverride;
     }
-    boolean retained = present(record, "retain") ? record.get("retain").getAsBoolean()
-        : present(record, "retained") && record.get("retained").getAsBoolean();
-    return new ReplayEvent(timestamp, topic, bytes, qos, retained);
+    return new ReplayEvent(timestamp, topic, bytes, qos);
   }
 
   private static boolean present(JsonObject record, String field) {

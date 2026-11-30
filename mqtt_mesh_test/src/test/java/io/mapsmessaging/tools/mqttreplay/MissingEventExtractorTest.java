@@ -43,7 +43,6 @@ class MissingEventExtractorTest {
     try (NdjsonReplayReader reader = new NdjsonReplayReader(output, null)) {
       assertEquals(3, reader.totalRecords());
       ReplayEvent a = reader.next();
-      assertTrue(a.retained());
       assertEquals(1, a.qos());
       assertEquals(0, reader.next().qos());
       assertEquals(2, reader.next().qos());
