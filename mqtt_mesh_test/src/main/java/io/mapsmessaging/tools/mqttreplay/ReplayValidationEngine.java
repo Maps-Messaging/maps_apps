@@ -12,6 +12,9 @@ final class ReplayValidationEngine {
   private static final int MAX_MISMATCH_SAMPLES = 100;
   private final Map<String, ObserverState> observers = new LinkedHashMap<>();
   private final LongAdder sent = new LongAdder();
+  private RecorderDumpTrigger diagnostic;
+
+  void setDiagnostic(RecorderDumpTrigger diagnostic) { this.diagnostic = diagnostic; }
 
   ReplayValidationEngine(List<String> observerNames) {
     this(observerNames, false);
@@ -55,6 +58,7 @@ final class ReplayValidationEngine {
       throw new IllegalArgumentException("Unknown observer: " + observerName);
     }
     MessageKey key = MessageKey.of(topic, payload);
+    if (diagnostic != null) diagnostic.received(observerName, key);
     if (observer.cumulative != null) {
       observer.cumulative.computeIfAbsent(key, ignored -> new EventCounter()).received.increment();
     }

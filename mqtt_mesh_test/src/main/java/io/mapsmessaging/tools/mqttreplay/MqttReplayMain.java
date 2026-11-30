@@ -48,6 +48,7 @@ public final class MqttReplayMain {
       ReplayEvent event;
       while ((event = reader.next()) != null) {
         scheduler.await(event.timestamp());
+        validation.submitted(event);
         publisher.publish(event);
         if (options.sessions() == 0 && !options.observeUrls().isEmpty()) {
           validation.published(event);

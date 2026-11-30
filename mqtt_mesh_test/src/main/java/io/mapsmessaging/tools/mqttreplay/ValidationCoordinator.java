@@ -15,6 +15,7 @@ import java.util.concurrent.TimeUnit;
 final class ValidationCoordinator implements AutoCloseable {
   private final ReplayOptions options;
   private final ReplayValidationEngine engine;
+  private final RecorderDumpTrigger diagnostic;
   private final List<MqttObservationClient> clients = new ArrayList<>();
   private final List<String> names = new ArrayList<>();
   private final List<SubscriptionPlanner.Assignment> assignments;
@@ -40,6 +41,8 @@ final class ValidationCoordinator implements AutoCloseable {
       }
     }
     engine = new ReplayValidationEngine(names, options.verifyCounts());
+    diagnostic = RecorderDumpTrigger.fromProperties();
+    engine.setDiagnostic(diagnostic);
     if (!assignments.isEmpty()) {
       reportAllocation(counts);
     }
@@ -125,6 +128,12 @@ final class ValidationCoordinator implements AutoCloseable {
     return status.toString();
   }
 
+  void submitted(ReplayEvent event) {
+    if (diagnostic == null) return;
+    List<String> targets = routes.get(event.topic());
+    if (targets != null) diagnostic.submitted(MessageKey.of(event.topic(), event.payload()), targets);
+  }
+
   void published(ReplayEvent event) {
     List<String> targets = routes.get(event.topic());
     if (targets == null) {
@@ -143,6 +152,7 @@ final class ValidationCoordinator implements AutoCloseable {
       errors.put(names.get(i), client.failure() == null && !client.connected() ? "MQTT " + options.mqttVersion() + ": Disconnected" : client.failure());
     }
     ValidationReport individual = engine.snapshot(errors);
+    if (diagnostic != null) diagnostic.finish(individual);
     if (options.verifyCounts()) {
       List<ReplayValidationEngine.CountVerification> checks = engine.verifyCounts();
       for (int i = 0; i < checks.size(); i++) {
@@ -216,6 +226,7 @@ final class ValidationCoordinator implements AutoCloseable {
         }
       }
     }
+    if (diagnostic != null) diagnostic.close();
     if (failure != null) {
       throw failure;
     }
