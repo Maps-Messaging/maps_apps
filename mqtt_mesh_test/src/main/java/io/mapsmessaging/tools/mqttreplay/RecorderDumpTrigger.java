@@ -1,6 +1,8 @@
 package io.mapsmessaging.tools.mqttreplay;
 
 import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -82,7 +84,7 @@ final class RecorderDumpTrigger implements AutoCloseable {
     sequences.clear();
     request = CompletableFuture.runAsync(() -> {
       try {
-        HttpRequest.Builder builder = HttpRequest.newBuilder(url).timeout(Duration.ofSeconds(20));
+        HttpRequest.Builder builder = HttpRequest.newBuilder(dumpUri(url, route.topic())).timeout(Duration.ofSeconds(20));
         String authorization = System.getenv("MAPS_DEBUG_AUTHORIZATION");
         if (authorization != null && !authorization.isBlank()) builder.header("Authorization", authorization);
         HttpResponse<Void> response = client.send(builder.POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.discarding());
@@ -96,6 +98,11 @@ final class RecorderDumpTrigger implements AutoCloseable {
         System.err.println("Recorder dump failed: " + failure);
       }
     });
+  }
+
+  static URI dumpUri(URI url, String topic) {
+    String separator = url.getRawQuery() == null ? "?" : "&";
+    return URI.create(url.toASCIIString() + separator + "topic=" + URLEncoder.encode(topic, StandardCharsets.UTF_8));
   }
 
   @Override
