@@ -121,6 +121,17 @@ final class ValidationCoordinator implements AutoCloseable {
     }
   }
 
+  void requireHealthyObservers() {
+    for (int index = 0; index < clients.size(); index++) {
+      MqttObservationClient client = clients.get(index);
+      String failure = client.failure();
+      if (failure != null || !client.connected()) {
+        throw new IllegalStateException("Subscriber " + names.get(index) + " failed: "
+            + (failure == null ? "Disconnected" : failure));
+      }
+    }
+  }
+
   String progress() {
     StringBuilder status = new StringBuilder();
     long now = System.nanoTime();
@@ -184,6 +195,7 @@ final class ValidationCoordinator implements AutoCloseable {
     long lastActivity = System.nanoTime();
     long previous = -1;
     while (true) {
+      requireHealthyObservers();
       List<ReplayValidationEngine.ObserverProgress> progress = engine.progress();
       long received = 0;
       boolean complete = true;

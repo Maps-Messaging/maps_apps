@@ -55,6 +55,7 @@ public final class MqttReplayMain {
       while ((event = reader.next()) != null) {
         if (options.qosMixed()) event = new ReplayEvent(event.timestamp(), event.topic(), event.payload(), mixedQos(count), event.retain());
         scheduler.await(event.timestamp());
+        validation.requireHealthyObservers();
         validation.submitted(event);
         publisher.publish(event);
         if (options.qosMixed()) submittedByQos[event.qos()]++;
@@ -76,7 +77,9 @@ public final class MqttReplayMain {
           lastReportNanos = now;
         }
       }
+      validation.requireHealthyObservers();
       publisher.drain();
+      validation.requireHealthyObservers();
       if (options.sessions() > 0 && count != publisher.completedCount()) {
         throw new IllegalStateException("Publishing pool did not complete all accepted events");
       }
