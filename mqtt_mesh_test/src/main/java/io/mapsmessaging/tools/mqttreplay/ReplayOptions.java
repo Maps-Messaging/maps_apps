@@ -32,7 +32,7 @@ public record ReplayOptions(
     RetainMode retainMode,
     boolean qosMixed,
     int topicAliasMaximum) {
-  public static final int DEFAULT_TOPIC_ALIAS_MAXIMUM = 1024;
+  public static final int DEFAULT_TOPIC_ALIAS_MAXIMUM = 10240;
 
   public ReplayOptions {
     observeUrls = List.copyOf(observeUrls);
