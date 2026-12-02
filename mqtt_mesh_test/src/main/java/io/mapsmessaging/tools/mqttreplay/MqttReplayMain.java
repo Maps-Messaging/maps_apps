@@ -32,6 +32,7 @@ public final class MqttReplayMain {
     System.out.println("RETAIN mode: " + options.retainMode().name().toLowerCase(java.util.Locale.ROOT));
     long count = 0;
     long lastCompleted = 0;
+    long[] submittedByQos = new long[3];
     ReplayScheduler scheduler = new ReplayScheduler(options.speed(), options.noDelay());
     try (NdjsonReplayReader reader = new NdjsonReplayReader(options.directory(), options.qos(), options.retainMode());
          ValidationCoordinator validation = new ValidationCoordinator(options, reader.topicCounts());
@@ -48,9 +49,11 @@ public final class MqttReplayMain {
       long lastReportNanos = System.nanoTime();
       ReplayEvent event;
       while ((event = reader.next()) != null) {
+        if (options.qosMixed()) event = new ReplayEvent(event.timestamp(), event.topic(), event.payload(), (int) (count % 3), event.retain());
         scheduler.await(event.timestamp());
         validation.submitted(event);
         publisher.publish(event);
+        if (options.qosMixed()) submittedByQos[event.qos()]++;
         if (options.sessions() == 0 && !options.observeUrls().isEmpty()) {
           validation.published(event);
         }
@@ -74,6 +77,7 @@ public final class MqttReplayMain {
         throw new IllegalStateException("Publishing pool did not complete all accepted events");
       }
       System.out.printf("Completed: %,d events, %,d invalid records skipped, %d sessions%n", count, reader.skippedRecords(), publisher.sessionCount());
+      if (options.qosMixed()) System.out.printf("Mixed QoS submitted: 0=%,d 1=%,d 2=%,d%n", submittedByQos[0], submittedByQos[1], submittedByQos[2]);
       if (!options.observeUrls().isEmpty() && !validation.finish().successful()) {
         throw new IllegalStateException("One or more MQTT observation points failed validation");
       }
