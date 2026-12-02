@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
-/** Starts all subscriptions before replay and reconciles them after a bounded drain period. */
+/** Starts all subscriptions before replay and reconciles them after subscriber delivery completes or becomes idle. */
 final class ValidationCoordinator implements AutoCloseable {
   private final ReplayOptions options;
   private final ReplayValidationEngine engine;
@@ -179,9 +179,35 @@ final class ValidationCoordinator implements AutoCloseable {
     }
   }
 
+  private void awaitSubscriberDrain() throws InterruptedException {
+    long timeout = TimeUnit.MILLISECONDS.toNanos(options.drainMillis());
+    long lastActivity = System.nanoTime();
+    long previous = -1;
+    while (true) {
+      List<ReplayValidationEngine.ObserverProgress> progress = engine.progress();
+      long received = 0;
+      boolean complete = true;
+      for (ReplayValidationEngine.ObserverProgress item : progress) {
+        received += item.received();
+        if (item.matched() < item.expected()) {
+          complete = false;
+        }
+      }
+      long now = System.nanoTime();
+      if (received != previous) {
+        previous = received;
+        lastActivity = now;
+      }
+      if ((complete && (!options.qosMixed() || qosPending.isEmpty())) || now - lastActivity >= timeout) {
+        return;
+      }
+      TimeUnit.NANOSECONDS.sleep(Math.min(TimeUnit.MILLISECONDS.toNanos(250), timeout - (now - lastActivity)));
+    }
+  }
+
   ValidationReport finish() throws Exception {
     if (!clients.isEmpty()) {
-      TimeUnit.MILLISECONDS.sleep(options.drainMillis());
+      awaitSubscriberDrain();
     }
     Map<String, String> errors = new LinkedHashMap<>();
     for (int i = 0; i < clients.size(); i++) {
