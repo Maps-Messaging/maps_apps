@@ -25,6 +25,11 @@ final class MqttObservationClient implements AutoCloseable {
 
   MqttObservationClient(String name, String url, ReplayValidationEngine engine, String version, boolean mixed,
                         java.util.function.Consumer<ReceivedQosEvent> qosObserver) throws Exception {
+    this(name, url, engine, version, mixed, qosObserver, ReplayOptions.DEFAULT_TOPIC_ALIAS_MAXIMUM);
+  }
+
+  MqttObservationClient(String name, String url, ReplayValidationEngine engine, String version, boolean mixed,
+                        java.util.function.Consumer<ReceivedQosEvent> qosObserver, int topicAliasMaximum) throws Exception {
     subscriptionQos = mixed ? 2 : 1;
     this.name = name;
     this.version = version;
@@ -33,7 +38,7 @@ final class MqttObservationClient implements AutoCloseable {
           lastReceived.set(System.nanoTime());
           engine.received(name, topic, payload);
           if (qosObserver != null) qosObserver.accept(new ReceivedQosEvent(name, topic, payload, qos));
-        }, this::recordFailure);
+        }, this::recordFailure, topicAliasMaximum);
   }
 
   private void recordFailure(String message) {

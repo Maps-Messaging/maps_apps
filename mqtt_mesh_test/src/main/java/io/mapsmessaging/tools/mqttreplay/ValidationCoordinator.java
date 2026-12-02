@@ -108,7 +108,7 @@ final class ValidationCoordinator implements AutoCloseable {
     for (int index = 0; index < names.size(); index++) {
       int broker = index / assignments.size();
       List<String> filters = assignments.get(index % assignments.size()).values();
-      MqttObservationClient client = new MqttObservationClient(names.get(index), options.observeUrls().get(broker), engine, options.mqttVersion(), options.qosMixed(), options.qosMixed() ? this::receivedQos : null);
+      MqttObservationClient client = new MqttObservationClient(names.get(index), options.observeUrls().get(broker), engine, options.mqttVersion(), options.qosMixed(), options.qosMixed() ? this::receivedQos : null, options.topicAliasMaximum());
       clients.add(client);
       client.start(filters);
       System.out.printf("Subscriber %s connected to %s (MQTT %s), subscribed to %d filters%n",

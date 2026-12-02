@@ -22,13 +22,18 @@ interface MqttWireClient extends AutoCloseable {
 
   static MqttWireClient createWithQos(String version, String url, String id, long timeout,
                                       QosReceiver received, Consumer<String> disconnected) throws Exception {
+    return createWithQos(version, url, id, timeout, received, disconnected, received == null ? 0 : ReplayOptions.DEFAULT_TOPIC_ALIAS_MAXIMUM);
+  }
+
+  static MqttWireClient createWithQos(String version, String url, String id, long timeout,
+                                      QosReceiver received, Consumer<String> disconnected, int topicAliasMaximum) throws Exception {
     validateVersion(version);
     // MQTT 3.1 requires client identifiers no longer than 23 characters.
     if ("3.1".equals(version) && id.length() > 23) {
       id = "maps" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 19);
     }
     try {
-      return "5.0".equals(version) ? new Paho5WireClient(url, id, timeout, received, disconnected)
+      return "5.0".equals(version) ? new Paho5WireClient(url, id, timeout, received, disconnected, topicAliasMaximum)
           : new Paho3WireClient(version, url, id, timeout, received, disconnected);
     } catch (Exception exception) {
       throw new IllegalStateException("MQTT " + version + " client creation failed for " + url, exception);

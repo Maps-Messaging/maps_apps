@@ -9,7 +9,9 @@ import java.util.List;
 public record ReplayOptions(Path directory, String broker, double speed, boolean sessionPerTopic,
                             String sessionPrefix, Integer qos, List<String> observeUrls,
                             String observeTopic, long drainMillis, Path report, boolean noDelay,
-                            long sessionIdleMillis, int sessions, int queueDepth, int subscriberSessions, String mqttVersion, int maxInflight, int publishTimeoutSeconds, Path extractMissing, Path outputDirectory, boolean verifyCounts, URI dumpUrl, RetainMode retainMode, boolean qosMixed) {
+                            long sessionIdleMillis, int sessions, int queueDepth, int subscriberSessions, String mqttVersion, int maxInflight, int publishTimeoutSeconds, Path extractMissing, Path outputDirectory, boolean verifyCounts, URI dumpUrl, RetainMode retainMode, boolean qosMixed, int topicAliasMaximum) {
+  public static final int DEFAULT_TOPIC_ALIAS_MAXIMUM = 1024;
+
   public ReplayOptions {
     observeUrls = List.copyOf(observeUrls);
     if (qosMixed && qos != null) throw new IllegalArgumentException("--qos-mixed cannot be combined with --qos");
@@ -22,6 +24,9 @@ public record ReplayOptions(Path directory, String broker, double speed, boolean
       throw new IllegalArgumentException("--extract-missing and --output-dir must be supplied together");
     }
     MqttWireClient.validateVersion(mqttVersion);
+    if (topicAliasMaximum < 0 || topicAliasMaximum > 65535) {
+      throw new IllegalArgumentException("--topic-alias-maximum must be between 0 and 65535");
+    }
     if (publishTimeoutSeconds < 1) {
       throw new IllegalArgumentException("--publish-timeout must be positive");
     }
@@ -31,6 +36,16 @@ public record ReplayOptions(Path directory, String broker, double speed, boolean
     if (subscriberSessions < 1) {
       throw new IllegalArgumentException("--subscriber-sessions must be positive");
     }
+  }
+
+  public ReplayOptions(Path directory, String broker, double speed, boolean sessionPerTopic,
+                       String sessionPrefix, Integer qos, List<String> observeUrls,
+                       String observeTopic, long drainMillis, Path report, boolean noDelay,
+                       long sessionIdleMillis, int sessions, int queueDepth, int subscriberSessions, String mqttVersion, int maxInflight,
+                       int publishTimeoutSeconds, Path extractMissing, Path outputDirectory, boolean verifyCounts, URI dumpUrl, RetainMode retainMode, boolean qosMixed) {
+    this(directory, broker, speed, sessionPerTopic, sessionPrefix, qos, observeUrls,
+        observeTopic, drainMillis, report, noDelay, sessionIdleMillis, sessions, queueDepth, subscriberSessions,
+        mqttVersion, maxInflight, publishTimeoutSeconds, extractMissing, outputDirectory, verifyCounts, dumpUrl, retainMode, qosMixed, DEFAULT_TOPIC_ALIAS_MAXIMUM);
   }
 
   public ReplayOptions(Path directory, String broker, double speed, boolean sessionPerTopic,
@@ -137,6 +152,7 @@ public record ReplayOptions(Path directory, String broker, double speed, boolean
     URI dumpUrl = null;
     RetainMode retainMode = RetainMode.ORIGINAL;
     boolean qosMixed = false;
+    int topicAliasMaximum = DEFAULT_TOPIC_ALIAS_MAXIMUM;
 
     for (int i = 0; i < arguments.length; i++) {
       String option = arguments[i];
@@ -157,6 +173,7 @@ public record ReplayOptions(Path directory, String broker, double speed, boolean
         case "--publish-timeout" -> publishTimeoutSeconds = Integer.parseInt(value(arguments, ++i, option));
         case "--max-inflight" -> maxInflight = Integer.parseInt(value(arguments, ++i, option));
         case "--mqtt-version" -> mqttVersion = value(arguments, ++i, option);
+        case "--topic-alias-maximum" -> topicAliasMaximum = Integer.parseInt(value(arguments, ++i, option));
         case "--subscriber-sessions" -> subscriberSessions = Integer.parseInt(value(arguments, ++i, option));
         case "--queue-depth" -> queueDepth = Integer.parseInt(value(arguments, ++i, option));
         case "--qos" -> qos = Integer.parseInt(value(arguments, ++i, option));
@@ -218,7 +235,7 @@ public record ReplayOptions(Path directory, String broker, double speed, boolean
       throw new IllegalArgumentException("--observe-topic must not be blank");
     }
     return new ReplayOptions(directory, broker, speed, sessionPerTopic, sessionPrefix, qos,
-        observeUrls, observeTopic, drainMillis, report, noDelay, sessionIdleMillis, sessions, queueDepth, subscriberSessions, mqttVersion, maxInflight, publishTimeoutSeconds, extractMissing, outputDirectory, verifyCounts, dumpUrl, retainMode, qosMixed);
+        observeUrls, observeTopic, drainMillis, report, noDelay, sessionIdleMillis, sessions, queueDepth, subscriberSessions, mqttVersion, maxInflight, publishTimeoutSeconds, extractMissing, outputDirectory, verifyCounts, dumpUrl, retainMode, qosMixed, topicAliasMaximum);
   }
 
   private static String value(String[] arguments, int index, String option) {

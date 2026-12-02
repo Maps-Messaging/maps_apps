@@ -13,6 +13,24 @@ class ReplayObserverOptionsTest {
   @TempDir Path directory;
 
   @Test
+  void defaultsTo1024TopicAliasesAndAcceptsLegalLimits() {
+    assertEquals(1024, ReplayOptions.parse(new String[]{
+        "--dir", directory.toString(), "--broker", "tcp://localhost:1883"}).topicAliasMaximum());
+    for (int maximum : new int[]{0, 1, 1024, 65535}) {
+      assertEquals(maximum, ReplayOptions.parse(new String[]{
+          "--dir", directory.toString(), "--broker", "tcp://localhost:1883",
+          "--mqtt-version", "5.0", "--topic-alias-maximum", Integer.toString(maximum)}).topicAliasMaximum());
+    }
+    for (String invalid : new String[]{"-1", "65536", "invalid"}) {
+      assertThrows(IllegalArgumentException.class, () -> ReplayOptions.parse(new String[]{
+          "--dir", directory.toString(), "--broker", "tcp://localhost:1883",
+          "--topic-alias-maximum", invalid}));
+    }
+    assertThrows(IllegalArgumentException.class, () -> ReplayOptions.parse(new String[]{
+        "--dir", directory.toString(), "--broker", "tcp://localhost:1883", "--topic-alias-maximum"}));
+  }
+
+  @Test
   void defaultsToReplayOnly() {
     ReplayOptions options = ReplayOptions.parse(new String[]{
         "--dir", directory.toString(), "--broker", "tcp://localhost:1883"});

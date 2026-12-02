@@ -17,11 +17,18 @@ import org.eclipse.paho.mqttv5.common.packet.MqttProperties;
 final class Paho5WireClient implements MqttWireClient {
   private final MqttAsyncClient client;
   private final long timeout;
+  private final int topicAliasMaximum;
   private int maxInflight = 65535;
 
   Paho5WireClient(String url, String id, long timeout,
                   MqttWireClient.QosReceiver received, Consumer<String> disconnected) throws Exception {
+    this(url, id, timeout, received, disconnected, received == null ? 0 : ReplayOptions.DEFAULT_TOPIC_ALIAS_MAXIMUM);
+  }
+
+  Paho5WireClient(String url, String id, long timeout,
+                  MqttWireClient.QosReceiver received, Consumer<String> disconnected, int topicAliasMaximum) throws Exception {
     this.timeout = timeout;
+    this.topicAliasMaximum = topicAliasMaximum;
     client = new MqttAsyncClient(url, id, new MemoryPersistence());
     if (received != null) {
       client.setCallback(new MqttCallback() {
@@ -62,6 +69,7 @@ final class Paho5WireClient implements MqttWireClient {
     options.setCleanStart(true);
     options.setSessionExpiryInterval(0L);
     options.setAutomaticReconnect(false);
+    options.setTopicAliasMaximum(topicAliasMaximum);
     IMqttToken token = client.connect(options);
     await(token);
     MqttProperties properties = token.getResponseProperties();

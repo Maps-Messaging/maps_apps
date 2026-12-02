@@ -33,6 +33,9 @@ public final class MqttReplayMain {
 
   static void replay(ReplayOptions options) throws Exception {
     System.out.println("MQTT protocol version: " + options.mqttVersion());
+    if ("5.0".equals(options.mqttVersion())) {
+      System.out.println("Observer Topic Alias Maximum: " + options.topicAliasMaximum());
+    }
     System.out.println("RETAIN mode: " + options.retainMode().name().toLowerCase(java.util.Locale.ROOT));
     long count = 0;
     long lastCompleted = 0;
