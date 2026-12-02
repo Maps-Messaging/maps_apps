@@ -11,8 +11,17 @@ interface MqttWireClient extends AutoCloseable {
     }
   }
 
+  @FunctionalInterface
+  interface QosReceiver { void received(String topic, byte[] payload, int qos); }
+
   static MqttWireClient create(String version, String url, String id, long timeout,
                                BiConsumer<String, byte[]> received, Consumer<String> disconnected) throws Exception {
+    return createWithQos(version, url, id, timeout,
+        received == null ? null : (topic, payload, qos) -> received.accept(topic, payload), disconnected);
+  }
+
+  static MqttWireClient createWithQos(String version, String url, String id, long timeout,
+                                      QosReceiver received, Consumer<String> disconnected) throws Exception {
     validateVersion(version);
     // MQTT 3.1 requires client identifiers no longer than 23 characters.
     if ("3.1".equals(version) && id.length() > 23) {
