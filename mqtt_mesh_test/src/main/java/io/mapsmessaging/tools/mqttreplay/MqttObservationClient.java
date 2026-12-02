@@ -10,21 +10,29 @@ final class MqttObservationClient implements AutoCloseable {
   private static final long OPERATION_TIMEOUT_MS = 15_000;
   private final String name;
   private final String version;
+  private final int subscriptionQos;
   private final MqttWireClient client;
   private final AtomicReference<String> failure = new AtomicReference<>();
   private final AtomicLong lastReceived = new AtomicLong();
 
   MqttObservationClient(String name, String url, ReplayValidationEngine engine) throws Exception {
-    this(name, url, engine, "3.1.1");
+    this(name, url, engine, "3.1.1", false, null);
   }
 
   MqttObservationClient(String name, String url, ReplayValidationEngine engine, String version) throws Exception {
+    this(name, url, engine, version, false, null);
+  }
+
+  MqttObservationClient(String name, String url, ReplayValidationEngine engine, String version, boolean mixed,
+                        java.util.function.Consumer<ReceivedQosEvent> qosObserver) throws Exception {
+    subscriptionQos = mixed ? 2 : 1;
     this.name = name;
     this.version = version;
-    client = MqttWireClient.create(version, url, "maps-mqtt-mesh-observer-" + UUID.randomUUID(), OPERATION_TIMEOUT_MS,
-        (topic, payload) -> {
+    client = MqttWireClient.createWithQos(version, url, "maps-mqtt-mesh-observer-" + UUID.randomUUID(), OPERATION_TIMEOUT_MS,
+        (topic, payload, qos) -> {
           lastReceived.set(System.nanoTime());
           engine.received(name, topic, payload);
+          if (qosObserver != null) qosObserver.accept(new ReceivedQosEvent(name, topic, payload, qos));
         }, this::recordFailure);
   }
 
@@ -39,13 +47,15 @@ final class MqttObservationClient implements AutoCloseable {
     try {
       client.connect();
       for (String filter : filters) {
-        client.subscribe(filter, 1);
+        client.subscribe(filter, subscriptionQos);
       }
     } catch (Exception exception) {
       recordFailure(exception.getMessage());
       throw new IllegalStateException(name + ": " + failure.get(), exception);
     }
   }
+
+  record ReceivedQosEvent(String observer, String topic, byte[] payload, int qos) {}
 
   boolean connected() {
     return client.isConnected();
