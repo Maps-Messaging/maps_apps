@@ -2,7 +2,6 @@ package io.mapsmessaging.tools.mqttreplay;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
-import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import org.eclipse.paho.client.mqttv3.IMqttDeliveryToken;
 import org.eclipse.paho.client.mqttv3.IMqttActionListener;
@@ -21,7 +20,7 @@ final class Paho3WireClient implements MqttWireClient {
   private final boolean publisher;
 
   Paho3WireClient(String version, String url, String id, long timeout,
-                  BiConsumer<String, byte[]> received, Consumer<String> disconnected) throws Exception {
+                  MqttWireClient.QosReceiver received, Consumer<String> disconnected) throws Exception {
     this.version = version;
     this.timeout = timeout;
     publisher = received == null;
@@ -33,7 +32,7 @@ final class Paho3WireClient implements MqttWireClient {
         }
 
         public void messageArrived(String topic, MqttMessage message) {
-          received.accept(topic, message.getPayload());
+          received.received(topic, message.getPayload(), message.getQos());
         }
 
         public void deliveryComplete(IMqttDeliveryToken token) {
