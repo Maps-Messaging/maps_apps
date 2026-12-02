@@ -1,7 +1,6 @@
 package io.mapsmessaging.tools.mavlink.tlog;
 
 import io.mapsmessaging.tools.mavlink.replay.MavlinkPacketReader;
-
 import java.io.BufferedInputStream;
 import java.io.Closeable;
 import java.io.EOFException;

@@ -2,10 +2,10 @@ package io.mapsmessaging.tools.mqttreplay;
 
 import java.net.URI;
 import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.HashMap;
@@ -15,21 +15,17 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 final class RecorderDumpTrigger implements AutoCloseable {
-  private record Route(String observer, String topic) {}
-  private static final class Sequence {
-    final ArrayDeque<String> expected = new ArrayDeque<>();
-    final ArrayDeque<String> received = new ArrayDeque<>();
-  }
-
+  private static final long FINAL_RETRY_SECONDS = 120;
   private final URI url;
-  private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
+  private final HttpClient client =
+      HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
   private final Map<Route, Sequence> sequences = new HashMap<>();
   private CompletableFuture<Void> request;
   private CompletableFuture<Void> finalRequest;
   private Route firstRoute;
-  private static final long FINAL_RETRY_SECONDS = 120;
-
-  RecorderDumpTrigger(URI url) { this.url = url; }
+  RecorderDumpTrigger(URI url) {
+    this.url = url;
+  }
 
   static RecorderDumpTrigger fromUrl(URI url) {
     if (url == null) {
@@ -38,6 +34,15 @@ final class RecorderDumpTrigger implements AutoCloseable {
     }
     System.out.println("Recorder REST trigger enabled: " + url);
     return new RecorderDumpTrigger(url);
+  }
+
+  static URI dumpUri(URI url, String topic) {
+    String separator = url.getRawQuery() == null ? "?" : "&";
+    return URI.create(
+        url.toASCIIString()
+            + separator
+            + "topic="
+            + URLEncoder.encode(topic, StandardCharsets.UTF_8));
   }
 
   synchronized void submitted(MessageKey key, List<String> targets) {
@@ -83,13 +88,16 @@ final class RecorderDumpTrigger implements AutoCloseable {
         }
         if (mismatch.expected() > mismatch.received()) break;
       }
-      if (route != null && expected != null && observer.mismatchSamples().stream()
-          .anyMatch(mismatch -> mismatch.expected() > mismatch.received())) break;
+      if (route != null
+          && expected != null
+          && observer.mismatchSamples().stream()
+              .anyMatch(mismatch -> mismatch.expected() > mismatch.received())) break;
     }
     if (route == null) route = firstRoute;
     if (route == null) return;
     Route finalRoute = route;
-    System.err.printf("Recorder final trigger: observer=%s topic=%s expected=%s%n",
+    System.err.printf(
+        "Recorder final trigger: observer=%s topic=%s expected=%s%n",
         finalRoute.observer(), finalRoute.topic(), expected);
     sequences.clear();
     // Stop sequence comparison even if final reconciliation is the first trigger.
@@ -98,7 +106,8 @@ final class RecorderDumpTrigger implements AutoCloseable {
   }
 
   private void trigger(Route route, String expected, String received) {
-    System.err.printf("Recorder trigger: observer=%s topic=%s expected=%s received=%s%n",
+    System.err.printf(
+        "Recorder trigger: observer=%s topic=%s expected=%s received=%s%n",
         route.observer(), route.topic(), expected, received);
     firstRoute = route;
     sequences.clear();
@@ -109,9 +118,11 @@ final class RecorderDumpTrigger implements AutoCloseable {
     String label = finalDump ? "Recorder final dump" : "Recorder dump";
     long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(FINAL_RETRY_SECONDS);
     try {
-      HttpRequest.Builder builder = HttpRequest.newBuilder(dumpUri(url, route.topic())).timeout(Duration.ofSeconds(20));
+      HttpRequest.Builder builder =
+          HttpRequest.newBuilder(dumpUri(url, route.topic())).timeout(Duration.ofSeconds(20));
       String authorization = System.getenv("MAPS_DEBUG_AUTHORIZATION");
-      if (authorization != null && !authorization.isBlank()) builder.header("Authorization", authorization);
+      if (authorization != null && !authorization.isBlank())
+        builder.header("Authorization", authorization);
       HttpRequest post = builder.POST(HttpRequest.BodyPublishers.noBody()).build();
       while (true) {
         HttpResponse<Void> response = client.send(post, HttpResponse.BodyHandlers.discarding());
@@ -132,15 +143,12 @@ final class RecorderDumpTrigger implements AutoCloseable {
     }
   }
 
-  static URI dumpUri(URI url, String topic) {
-    String separator = url.getRawQuery() == null ? "?" : "&";
-    return URI.create(url.toASCIIString() + separator + "topic=" + URLEncoder.encode(topic, StandardCharsets.UTF_8));
-  }
-
   @Override
   public void close() {
     CompletableFuture<Void> pending;
-    synchronized (this) { pending = finalRequest == null ? request : finalRequest; }
+    synchronized (this) {
+      pending = finalRequest == null ? request : finalRequest;
+    }
     if (pending != null) {
       try {
         pending.get(finalRequest == null ? 25 : FINAL_RETRY_SECONDS + 50, TimeUnit.SECONDS);
@@ -150,5 +158,12 @@ final class RecorderDumpTrigger implements AutoCloseable {
         System.err.println("Recorder dump did not complete: " + failure);
       }
     }
+  }
+
+  private record Route(String observer, String topic) {}
+
+  private static final class Sequence {
+    final ArrayDeque<String> expected = new ArrayDeque<>();
+    final ArrayDeque<String> received = new ArrayDeque<>();
   }
 }

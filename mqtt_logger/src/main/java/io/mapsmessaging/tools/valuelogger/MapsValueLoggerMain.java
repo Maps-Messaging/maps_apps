@@ -2,7 +2,7 @@ package io.mapsmessaging.tools.valuelogger;
 
 public class MapsValueLoggerMain {
 
-  public static void main(String[] args) {
+  static void main(String[] args) {
     MapsValueLogger logger = null;
     int exitCode = 0;
 

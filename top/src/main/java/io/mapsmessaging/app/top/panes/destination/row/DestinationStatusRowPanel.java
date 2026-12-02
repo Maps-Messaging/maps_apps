@@ -22,23 +22,22 @@ package io.mapsmessaging.app.top.panes.destination.row;
 import com.googlecode.lanterna.graphics.TextGraphics;
 import io.mapsmessaging.app.top.panes.destination.DestinationStatusUpdate;
 import io.mapsmessaging.dto.rest.destination.DestinationDTO;
-
 import java.util.ArrayList;
 import java.util.List;
 
 public class DestinationStatusRowPanel {
 
   private final List<DestinationStatusUpdate> rowItems;
-  public DestinationStatusRowPanel(int row, TextGraphics labelText, TextGraphics valueText){
+
+  public DestinationStatusRowPanel(int row, TextGraphics labelText, TextGraphics valueText) {
     rowItems = new ArrayList<>();
     rowItems.add(new DestinationNamePanel(0, row, labelText, valueText));
     rowItems.add(new DestinationMetricsPanel(16, row, labelText, valueText));
     rowItems.add(new DestinationDiskPanel(55, row, labelText, valueText));
-
   }
 
-  public void update(DestinationDTO statusMessage){
-    for(DestinationStatusUpdate update:rowItems){
+  public void update(DestinationDTO statusMessage) {
+    for (DestinationStatusUpdate update : rowItems) {
       update.update(statusMessage);
     }
   }

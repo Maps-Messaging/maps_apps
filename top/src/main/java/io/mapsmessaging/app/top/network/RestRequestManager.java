@@ -21,8 +21,6 @@ package io.mapsmessaging.app.top.network;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import lombok.Getter;
-
 import java.io.IOException;
 import java.net.CookieHandler;
 import java.net.CookieManager;
@@ -38,34 +36,31 @@ import java.util.Base64;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import lombok.Getter;
 
 public class RestRequestManager implements Runnable {
   private static final RestRequestManager INSTANCE = new RestRequestManager();
   private final List<Object> queue;
-  @Getter
-  private final HttpClient client;
+  @Getter private final HttpClient client;
   private final CookieManager cookieManager;
   private final String loginUrl = "/api/v1/login";
   private final String refreshUrl = "/api/v1/refreshToken";
+  private final List<RestApiConnection> requests;
   private String serverUrl;
   private String username;
   private String password;
-
-  private final List<RestApiConnection> requests;
-
-
-  private AtomicBoolean running = new AtomicBoolean(true);
-  private AtomicBoolean connected = new AtomicBoolean(false);
-
+  private final AtomicBoolean running = new AtomicBoolean(true);
+  private final AtomicBoolean connected = new AtomicBoolean(false);
 
   private RestRequestManager() {
     this.cookieManager = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
     CookieHandler.setDefault(cookieManager);
-    this.client = HttpClient.newBuilder()
-        .version(HttpClient.Version.HTTP_1_1)
-        .followRedirects(HttpClient.Redirect.NORMAL)
-        .connectTimeout(Duration.ofSeconds(10))
-        .build();
+    this.client =
+        HttpClient.newBuilder()
+            .version(HttpClient.Version.HTTP_1_1)
+            .followRedirects(HttpClient.Redirect.NORMAL)
+            .connectTimeout(Duration.ofSeconds(10))
+            .build();
     requests = new LinkedList<>();
     queue = new LinkedList<>();
   }
@@ -98,13 +93,14 @@ public class RestRequestManager implements Runnable {
     json.addProperty("username", username);
     json.addProperty("password", password);
 
-    HttpRequest request = HttpRequest.newBuilder()
-        .uri(URI.create(serverUrl + loginUrl))
-        .timeout(Duration.ofSeconds(15))
-        .header("Content-Type", "application/json")
-        .header("Accept", "application/json")
-        .POST(HttpRequest.BodyPublishers.ofString(json.toString(), StandardCharsets.UTF_8))
-        .build();
+    HttpRequest request =
+        HttpRequest.newBuilder()
+            .uri(URI.create(serverUrl + loginUrl))
+            .timeout(Duration.ofSeconds(15))
+            .header("Content-Type", "application/json")
+            .header("Accept", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(json.toString(), StandardCharsets.UTF_8))
+            .build();
 
     HttpResponse<String> response = send(request);
     if (response.statusCode() != 200) {
@@ -112,7 +108,6 @@ public class RestRequestManager implements Runnable {
     }
     connected.set(true);
   }
-
 
   private HttpResponse<String> send(HttpRequest request) throws IOException {
     try {
@@ -124,12 +119,13 @@ public class RestRequestManager implements Runnable {
   }
 
   private void refreshToken() throws IOException {
-    HttpRequest request = HttpRequest.newBuilder()
-        .uri(URI.create(serverUrl + refreshUrl))
-        .timeout(Duration.ofSeconds(15))
-        .header("Accept", "application/json")
-        .GET()
-        .build();
+    HttpRequest request =
+        HttpRequest.newBuilder()
+            .uri(URI.create(serverUrl + refreshUrl))
+            .timeout(Duration.ofSeconds(15))
+            .header("Accept", "application/json")
+            .GET()
+            .build();
 
     HttpResponse<String> response = send(request);
 
@@ -142,24 +138,26 @@ public class RestRequestManager implements Runnable {
     return cookieManager.getCookieStore().getCookies().stream()
         .filter(c -> c.getName().equals("access_token"))
         .findFirst()
-        .map(c -> {
-          String[] parts = c.getValue().split("\\.");
-          if (parts.length < 2) return 0L;
-          String payload = new String(Base64.getUrlDecoder().decode(parts[1]), StandardCharsets.UTF_8);
-          JsonObject obj = JsonParser.parseString(payload).getAsJsonObject();
-          long exp = obj.get("exp").getAsLong();
-          return exp - Instant.now().getEpochSecond();
-        })
+        .map(
+            c -> {
+              String[] parts = c.getValue().split("\\.");
+              if (parts.length < 2) return 0L;
+              String payload =
+                  new String(Base64.getUrlDecoder().decode(parts[1]), StandardCharsets.UTF_8);
+              JsonObject obj = JsonParser.parseString(payload).getAsJsonObject();
+              long exp = obj.get("exp").getAsLong();
+              return exp - Instant.now().getEpochSecond();
+            })
         .orElse(0L);
   }
 
-  public void run(){
-    while(running.get()){
+  public void run() {
+    while (running.get()) {
       boolean test = true;
-      for(RestApiConnection request : requests){
+      for (RestApiConnection request : requests) {
         try {
           Object result = request.getData();
-          if(result != null){
+          if (result != null) {
             queue.add(result);
           }
         } catch (Throwable e) {

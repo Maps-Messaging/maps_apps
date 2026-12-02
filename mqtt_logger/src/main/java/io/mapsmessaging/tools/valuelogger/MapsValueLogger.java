@@ -20,10 +20,8 @@ public class MapsValueLogger {
     this.completion = new CountDownLatch(1);
     this.failure = new AtomicReference<>();
     this.stopped = new AtomicBoolean(false);
-    this.logProcessor =
-        new AsyncLogProcessor(logWriter, new JsonLogRecordBuilder(), this::fail);
-    this.mapsMqttClient =
-        new MapsMqttClient(arguments, logProcessor::onMessage);
+    this.logProcessor = new AsyncLogProcessor(logWriter, new JsonLogRecordBuilder(), this::fail);
+    this.mapsMqttClient = new MapsMqttClient(arguments, logProcessor::onMessage);
   }
 
   public void start() throws Exception {
@@ -37,9 +35,7 @@ public class MapsValueLogger {
       throw exception;
     }
 
-    System.err.println(
-        "Value logger started, format="
-            + arguments.getOutputFormat());
+    System.err.println("Value logger started, format=" + arguments.getOutputFormat());
   }
 
   public void await() throws Exception {

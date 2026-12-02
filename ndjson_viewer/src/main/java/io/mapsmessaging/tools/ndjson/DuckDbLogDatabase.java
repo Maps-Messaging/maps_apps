@@ -50,10 +50,11 @@ final class DuckDbLogDatabase implements AutoCloseable {
 
       boolean hasOpaqueData = hasColumn("raw_log", "opaqueData");
       boolean hasTopic = hasColumn("raw_log", "topic");
-      String decodedColumns = hasOpaqueData
-          ? ", try(decode(from_base64(opaqueData))) AS decoded_text"
-              + ", try_cast(try(decode(from_base64(opaqueData))) AS JSON) AS payload"
-          : ", NULL::VARCHAR AS decoded_text, NULL::JSON AS payload";
+      String decodedColumns =
+          hasOpaqueData
+              ? ", try(decode(from_base64(opaqueData))) AS decoded_text"
+                  + ", try_cast(try(decode(from_base64(opaqueData))) AS JSON) AS payload"
+              : ", NULL::VARCHAR AS decoded_text, NULL::JSON AS payload";
       statement.execute("CREATE VIEW maps_log AS SELECT *" + decodedColumns + " FROM raw_log");
       statement.execute(
           hasTopic
@@ -70,12 +71,13 @@ final class DuckDbLogDatabase implements AutoCloseable {
   DatabaseSummary databaseSummary() throws SQLException {
     List<TableName> tables = new java.util.ArrayList<>();
     try (Statement statement = connection.createStatement();
-         ResultSet resultSet = statement.executeQuery(
-             "SELECT table_catalog, table_schema, table_name "
-                 + "FROM information_schema.tables "
-                 + "WHERE table_type = 'BASE TABLE' "
-                 + "AND table_schema NOT IN ('information_schema', 'pg_catalog') "
-                 + "ORDER BY table_catalog, table_schema, table_name")) {
+        ResultSet resultSet =
+            statement.executeQuery(
+                "SELECT table_catalog, table_schema, table_name "
+                    + "FROM information_schema.tables "
+                    + "WHERE table_type = 'BASE TABLE' "
+                    + "AND table_schema NOT IN ('information_schema', 'pg_catalog') "
+                    + "ORDER BY table_catalog, table_schema, table_name")) {
       while (resultSet.next()) {
         tables.add(
             new TableName(
@@ -94,23 +96,13 @@ final class DuckDbLogDatabase implements AutoCloseable {
               + "."
               + quoteIdentifier(table.name());
       try (Statement statement = connection.createStatement();
-           ResultSet resultSet = statement.executeQuery("SELECT count(*) FROM " + qualifiedName)) {
+          ResultSet resultSet = statement.executeQuery("SELECT count(*) FROM " + qualifiedName)) {
         resultSet.next();
         records += resultSet.getLong(1);
       }
     }
-    List<String> names = tables.stream()
-        .map(TableName::displayName)
-        .toList();
+    List<String> names = tables.stream().map(TableName::displayName).toList();
     return new DatabaseSummary(tables.size(), records, names);
-  }
-
-  record DatabaseSummary(int tableCount, long recordCount, List<String> tableNames) {}
-
-  private record TableName(String catalog, String schema, String name) {
-    String displayName() {
-      return "main".equalsIgnoreCase(schema) ? name : schema + "." + name;
-    }
   }
 
   private String quoteIdentifier(String value) {
@@ -140,25 +132,12 @@ final class DuckDbLogDatabase implements AutoCloseable {
     }
   }
 
-  record Query(Statement statement, ResultSet resultSet, long updateCount)
-      implements AutoCloseable {
-
-    boolean hasResultSet() {
-      return resultSet != null;
-    }
-
-    @Override
-    public void close() throws SQLException {
-      statement.close();
-    }
-  }
-
   List<String> columns(String relation) throws SQLException {
     if (!relation.matches("[A-Za-z_][A-Za-z0-9_]*")) {
       throw new IllegalArgumentException("Invalid relation name: " + relation);
     }
     try (Statement statement = connection.createStatement();
-         ResultSet resultSet = statement.executeQuery("DESCRIBE " + relation)) {
+        ResultSet resultSet = statement.executeQuery("DESCRIBE " + relation)) {
       java.util.ArrayList<String> columns = new java.util.ArrayList<>();
       while (resultSet.next()) {
         columns.add(resultSet.getString("column_name") + " " + resultSet.getString("column_type"));
@@ -187,5 +166,26 @@ final class DuckDbLogDatabase implements AutoCloseable {
   @Override
   public void close() throws SQLException {
     connection.close();
+  }
+
+  record DatabaseSummary(int tableCount, long recordCount, List<String> tableNames) {}
+
+  private record TableName(String catalog, String schema, String name) {
+    String displayName() {
+      return "main".equalsIgnoreCase(schema) ? name : schema + "." + name;
+    }
+  }
+
+  record Query(Statement statement, ResultSet resultSet, long updateCount)
+      implements AutoCloseable {
+
+    boolean hasResultSet() {
+      return resultSet != null;
+    }
+
+    @Override
+    public void close() throws SQLException {
+      statement.close();
+    }
   }
 }

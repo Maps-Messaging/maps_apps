@@ -22,6 +22,4 @@ public record AuditPayloadEvidence(
     String calculatedSha256,
     long size,
     String renderedData,
-    String validationMessage
-) {
-}
+    String validationMessage) {}

@@ -31,11 +31,13 @@ public class AuditJournalFullConsolePrinter {
   }
 
   private void printRecord(AuditRecordView record) {
-    System.out.println("================================================================================");
+    System.out.println(
+        "================================================================================");
     System.out.println("Journal:    " + record.getJournalPath());
     System.out.println("Line:       " + record.getLineNumber());
     System.out.println("Sequence:   " + record.getSequenceNumber());
-    System.out.println("Integrity:  " + record.getStatus() + " (" + record.getValidationMessage() + ")");
+    System.out.println(
+        "Integrity:  " + record.getStatus() + " (" + record.getValidationMessage() + ")");
     System.out.println("Outcome:    " + record.getOutcome());
     System.out.println("Action:     " + record.getAction());
     System.out.println();
@@ -63,7 +65,8 @@ public class AuditJournalFullConsolePrinter {
       System.out.println("    Path:      " + (payload.path() == null ? "" : payload.path()));
       System.out.println("    Present:   " + payload.present());
       System.out.println("    Path valid:" + payload.pathValid());
-      System.out.println("    SHA-256:   " + payload.sha256Valid() + " (" + payload.validationMessage() + ")");
+      System.out.println(
+          "    SHA-256:   " + payload.sha256Valid() + " (" + payload.validationMessage() + ")");
       System.out.println("    Calculated:" + payload.calculatedSha256());
       System.out.println("    Size:      " + payload.size() + " bytes");
       System.out.println("    Data:");

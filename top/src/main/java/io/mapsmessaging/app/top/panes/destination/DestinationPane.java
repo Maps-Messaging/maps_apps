@@ -24,7 +24,6 @@ import io.mapsmessaging.app.top.panes.PaneUpdate;
 import io.mapsmessaging.app.top.panes.destination.row.DestinationStatusRowPanel;
 import io.mapsmessaging.dto.rest.destination.DestinationDTO;
 import io.mapsmessaging.rest.responses.DestinationResponse;
-
 import java.util.ArrayList;
 import java.util.List;
 
@@ -35,43 +34,52 @@ public class DestinationPane extends PaneUpdate {
   private final TextGraphics headerText;
   private final TextGraphics labelText;
 
-  public DestinationPane(int startRow, int maxRows, TextGraphics labelText, TextGraphics valueText, TextGraphics headerText){
-    this.startRow = startRow+1;
+  public DestinationPane(
+      int startRow,
+      int maxRows,
+      TextGraphics labelText,
+      TextGraphics valueText,
+      TextGraphics headerText) {
+    this.startRow = startRow + 1;
     this.headerText = headerText;
     rowList = new ArrayList<>();
     this.labelText = labelText;
-    for(int x=0;x<maxRows-this.startRow;x++){
-      rowList.add(new DestinationStatusRowPanel(this.startRow+x, labelText, valueText));
+    for (int x = 0; x < maxRows - this.startRow; x++) {
+      rowList.add(new DestinationStatusRowPanel(this.startRow + x, labelText, valueText));
     }
   }
 
   public void update(Object obj) {
     if (!enabled) return;
-    if (!(obj instanceof DestinationResponse)) {
+    if (!(obj instanceof DestinationResponse statusMessage)) {
       return;
     }
     clear(labelText, startRow - 1, startRow + rowList.size());
-    DestinationResponse statusMessage = (DestinationResponse) obj;
     List<DestinationDTO> destinationStatusList = statusMessage.getData();
-    if(destinationStatusList == null){
+    if (destinationStatusList == null) {
       return;
     }
     sort(destinationStatusList);
-    headerText.putString(0, startRow-1, "     NAME      |PUB |SENT|DISK|DROP|PTX |RTV |EXP |DLY | Read | Write |Delete |");
+    headerText.putString(
+        0,
+        startRow - 1,
+        "     NAME      |PUB |SENT|DISK|DROP|PTX |RTV |EXP |DLY | Read | Write |Delete |");
     int len = Math.min(rowList.size(), destinationStatusList.size());
-    for(int x=0;x<len;x++) {
+    for (int x = 0; x < len; x++) {
       DestinationDTO destinationStatus = destinationStatusList.get(x);
       DestinationStatusRowPanel statusRow = rowList.get(x);
       statusRow.update(destinationStatus);
     }
   }
 
-  private  void sort( List<DestinationDTO> list){
-    list.sort((o1, o2) -> {
-      long val1 = o1.getPublishedMessages() + o1.getDeliveredMessages() + o1.getStoredMessages();
-      long val2 = o2.getPublishedMessages() + o2.getDeliveredMessages() + o2.getStoredMessages();
-      return Long.compare(val2, val1);
-    });
+  private void sort(List<DestinationDTO> list) {
+    list.sort(
+        (o1, o2) -> {
+          long val1 =
+              o1.getPublishedMessages() + o1.getDeliveredMessages() + o1.getStoredMessages();
+          long val2 =
+              o2.getPublishedMessages() + o2.getDeliveredMessages() + o2.getStoredMessages();
+          return Long.compare(val2, val1);
+        });
   }
-
 }

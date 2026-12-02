@@ -8,10 +8,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.List;
-import java.util.Map;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.PriorityQueue;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -22,17 +22,12 @@ import java.util.zip.GZIPInputStream;
 
 public final class NdjsonReplayReader implements AutoCloseable {
   private final List<Source> sources = new ArrayList<>();
-  private LargestPacket largestPacket;
   private final long[] qosCounts = new long[3];
   private final Map<String, Long> topicCounts = new HashMap<>();
-
-  Map<String, Long> topicCounts() {
-    return Map.copyOf(topicCounts);
-  }
   private final PriorityQueue<Source> queue = new PriorityQueue<>(
       Comparator.comparing((Source source) -> source.current.timestamp())
           .thenComparingInt(source -> source.index));
-
+  private LargestPacket largestPacket;
   NdjsonReplayReader(Path directory, Integer qos) throws IOException {
     this(directory, qos, RetainMode.ORIGINAL);
   }
@@ -89,11 +84,6 @@ public final class NdjsonReplayReader implements AutoCloseable {
     }
   }
 
-  @FunctionalInterface
-  interface FileScanner<T> {
-    T scan(Path file) throws IOException;
-  }
-
   private static List<ScanResult> scanFiles(List<Path> files, Integer qos, RetainMode retainMode) throws IOException {
     return scanFiles(files, file -> Source.scan(file, qos, retainMode));
   }
@@ -137,20 +127,6 @@ public final class NdjsonReplayReader implements AutoCloseable {
     return 1L + lengthBytes + remaining;
   }
 
-  record LargestPacket(long packetBytes, int payloadBytes, int qos, String topic, Path path, long lineNumber) {
-  }
-
-  private record ScanResult(long totalRecords, LargestPacket largestPacket, Map<String, Long> topicCounts, long[] qosCounts) {
-  }
-
-  long[] qosCounts() {
-    return qosCounts.clone();
-  }
-
-  LargestPacket largestPacket() {
-    return largestPacket;
-  }
-
   static BufferedReader open(Path path) throws IOException {
     return path.toString().toLowerCase(Locale.ROOT).endsWith(".gz")
         ? new BufferedReader(new InputStreamReader(new GZIPInputStream(Files.newInputStream(path)), StandardCharsets.UTF_8))
@@ -160,6 +136,18 @@ public final class NdjsonReplayReader implements AutoCloseable {
   private static boolean supported(Path path) {
     String filename = path.getFileName().toString().toLowerCase(Locale.ROOT);
     return filename.endsWith(".ndjson") || filename.endsWith(".ndjson.gz");
+  }
+
+  Map<String, Long> topicCounts() {
+    return Map.copyOf(topicCounts);
+  }
+
+  long[] qosCounts() {
+    return qosCounts.clone();
+  }
+
+  LargestPacket largestPacket() {
+    return largestPacket;
   }
 
   ReplayEvent next() throws IOException {
@@ -206,6 +194,17 @@ public final class NdjsonReplayReader implements AutoCloseable {
     if (error != null) {
       throw error;
     }
+  }
+
+  @FunctionalInterface
+  interface FileScanner<T> {
+    T scan(Path file) throws IOException;
+  }
+
+  record LargestPacket(long packetBytes, int payloadBytes, int qos, String topic, Path path, long lineNumber) {
+  }
+
+  private record ScanResult(long totalRecords, LargestPacket largestPacket, Map<String, Long> topicCounts, long[] qosCounts) {
   }
 
   private static final class Source {

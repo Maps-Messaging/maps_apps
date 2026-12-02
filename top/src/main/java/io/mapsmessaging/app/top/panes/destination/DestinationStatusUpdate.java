@@ -29,10 +29,15 @@ public abstract class DestinationStatusUpdate {
 
   protected final Panel panel;
 
-  protected DestinationStatusUpdate(int row, int col, String label, TextGraphics labelText, TextGraphics valueText, Formatter formatter) {
+  protected DestinationStatusUpdate(
+      int row,
+      int col,
+      String label,
+      TextGraphics labelText,
+      TextGraphics valueText,
+      Formatter formatter) {
     panel = new StringPanel(row, col, label, labelText, valueText, formatter);
   }
 
   public abstract void update(DestinationDTO statusMessage);
-
 }

@@ -6,22 +6,51 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-public record ReplayOptions(Path directory, String broker, double speed, boolean sessionPerTopic,
-                            String sessionPrefix, Integer qos, List<String> observeUrls,
-                            String observeTopic, long drainMillis, Path report, boolean noDelay,
-                            long sessionIdleMillis, int sessions, int queueDepth, int subscriberSessions, String mqttVersion, int maxInflight, int publishTimeoutSeconds, Path extractMissing, Path outputDirectory, boolean verifyCounts, URI dumpUrl, RetainMode retainMode, boolean qosMixed, int topicAliasMaximum) {
+public record ReplayOptions(
+    Path directory,
+    String broker,
+    double speed,
+    boolean sessionPerTopic,
+    String sessionPrefix,
+    Integer qos,
+    List<String> observeUrls,
+    String observeTopic,
+    long drainMillis,
+    Path report,
+    boolean noDelay,
+    long sessionIdleMillis,
+    int sessions,
+    int queueDepth,
+    int subscriberSessions,
+    String mqttVersion,
+    int maxInflight,
+    int publishTimeoutSeconds,
+    Path extractMissing,
+    Path outputDirectory,
+    boolean verifyCounts,
+    URI dumpUrl,
+    RetainMode retainMode,
+    boolean qosMixed,
+    int topicAliasMaximum) {
   public static final int DEFAULT_TOPIC_ALIAS_MAXIMUM = 1024;
 
   public ReplayOptions {
     observeUrls = List.copyOf(observeUrls);
-    if (qosMixed && qos != null) throw new IllegalArgumentException("--qos-mixed cannot be combined with --qos");
+    if (qosMixed && qos != null)
+      throw new IllegalArgumentException("--qos-mixed cannot be combined with --qos");
     java.util.Objects.requireNonNull(retainMode, "retainMode");
-    if (dumpUrl != null && (!("http".equalsIgnoreCase(dumpUrl.getScheme()) || "https".equalsIgnoreCase(dumpUrl.getScheme()))
-        || dumpUrl.getHost() == null || dumpUrl.getFragment() != null || dumpUrl.getUserInfo() != null)) {
-      throw new IllegalArgumentException("--dump-url must be an absolute HTTP or HTTPS URL without credentials or fragment");
+    if (dumpUrl != null
+        && (!("http".equalsIgnoreCase(dumpUrl.getScheme())
+                || "https".equalsIgnoreCase(dumpUrl.getScheme()))
+            || dumpUrl.getHost() == null
+            || dumpUrl.getFragment() != null
+            || dumpUrl.getUserInfo() != null)) {
+      throw new IllegalArgumentException(
+          "--dump-url must be an absolute HTTP or HTTPS URL without credentials or fragment");
     }
     if ((extractMissing == null) != (outputDirectory == null)) {
-      throw new IllegalArgumentException("--extract-missing and --output-dir must be supplied together");
+      throw new IllegalArgumentException(
+          "--extract-missing and --output-dir must be supplied together");
     }
     MqttWireClient.validateVersion(mqttVersion);
     if (topicAliasMaximum < 0 || topicAliasMaximum > 65535) {
@@ -38,93 +67,415 @@ public record ReplayOptions(Path directory, String broker, double speed, boolean
     }
   }
 
-  public ReplayOptions(Path directory, String broker, double speed, boolean sessionPerTopic,
-                       String sessionPrefix, Integer qos, List<String> observeUrls,
-                       String observeTopic, long drainMillis, Path report, boolean noDelay,
-                       long sessionIdleMillis, int sessions, int queueDepth, int subscriberSessions, String mqttVersion, int maxInflight,
-                       int publishTimeoutSeconds, Path extractMissing, Path outputDirectory, boolean verifyCounts, URI dumpUrl, RetainMode retainMode, boolean qosMixed) {
-    this(directory, broker, speed, sessionPerTopic, sessionPrefix, qos, observeUrls,
-        observeTopic, drainMillis, report, noDelay, sessionIdleMillis, sessions, queueDepth, subscriberSessions,
-        mqttVersion, maxInflight, publishTimeoutSeconds, extractMissing, outputDirectory, verifyCounts, dumpUrl, retainMode, qosMixed, DEFAULT_TOPIC_ALIAS_MAXIMUM);
+  public ReplayOptions(
+      Path directory,
+      String broker,
+      double speed,
+      boolean sessionPerTopic,
+      String sessionPrefix,
+      Integer qos,
+      List<String> observeUrls,
+      String observeTopic,
+      long drainMillis,
+      Path report,
+      boolean noDelay,
+      long sessionIdleMillis,
+      int sessions,
+      int queueDepth,
+      int subscriberSessions,
+      String mqttVersion,
+      int maxInflight,
+      int publishTimeoutSeconds,
+      Path extractMissing,
+      Path outputDirectory,
+      boolean verifyCounts,
+      URI dumpUrl,
+      RetainMode retainMode,
+      boolean qosMixed) {
+    this(
+        directory,
+        broker,
+        speed,
+        sessionPerTopic,
+        sessionPrefix,
+        qos,
+        observeUrls,
+        observeTopic,
+        drainMillis,
+        report,
+        noDelay,
+        sessionIdleMillis,
+        sessions,
+        queueDepth,
+        subscriberSessions,
+        mqttVersion,
+        maxInflight,
+        publishTimeoutSeconds,
+        extractMissing,
+        outputDirectory,
+        verifyCounts,
+        dumpUrl,
+        retainMode,
+        qosMixed,
+        DEFAULT_TOPIC_ALIAS_MAXIMUM);
   }
 
-  public ReplayOptions(Path directory, String broker, double speed, boolean sessionPerTopic,
-                       String sessionPrefix, Integer qos, List<String> observeUrls,
-                       String observeTopic, long drainMillis, Path report, boolean noDelay,
-                       long sessionIdleMillis, int sessions, int queueDepth, int subscriberSessions, String mqttVersion, int maxInflight,
-                       int publishTimeoutSeconds, Path extractMissing, Path outputDirectory, boolean verifyCounts, URI dumpUrl) {
-    this(directory, broker, speed, sessionPerTopic, sessionPrefix, qos, observeUrls,
-        observeTopic, drainMillis, report, noDelay, sessionIdleMillis, sessions, queueDepth, subscriberSessions,
-        mqttVersion, maxInflight, publishTimeoutSeconds, extractMissing, outputDirectory, verifyCounts, dumpUrl, RetainMode.ORIGINAL, false);
+  public ReplayOptions(
+      Path directory,
+      String broker,
+      double speed,
+      boolean sessionPerTopic,
+      String sessionPrefix,
+      Integer qos,
+      List<String> observeUrls,
+      String observeTopic,
+      long drainMillis,
+      Path report,
+      boolean noDelay,
+      long sessionIdleMillis,
+      int sessions,
+      int queueDepth,
+      int subscriberSessions,
+      String mqttVersion,
+      int maxInflight,
+      int publishTimeoutSeconds,
+      Path extractMissing,
+      Path outputDirectory,
+      boolean verifyCounts,
+      URI dumpUrl) {
+    this(
+        directory,
+        broker,
+        speed,
+        sessionPerTopic,
+        sessionPrefix,
+        qos,
+        observeUrls,
+        observeTopic,
+        drainMillis,
+        report,
+        noDelay,
+        sessionIdleMillis,
+        sessions,
+        queueDepth,
+        subscriberSessions,
+        mqttVersion,
+        maxInflight,
+        publishTimeoutSeconds,
+        extractMissing,
+        outputDirectory,
+        verifyCounts,
+        dumpUrl,
+        RetainMode.ORIGINAL,
+        false);
   }
 
-  public ReplayOptions(Path directory, String broker, double speed, boolean sessionPerTopic,
-                       String sessionPrefix, Integer qos, List<String> observeUrls,
-                       String observeTopic, long drainMillis, Path report, boolean noDelay,
-                       long sessionIdleMillis, int sessions, int queueDepth, int subscriberSessions, String mqttVersion, int maxInflight,
-                       int publishTimeoutSeconds, Path extractMissing, Path outputDirectory, boolean verifyCounts) {
-    this(directory, broker, speed, sessionPerTopic, sessionPrefix, qos, observeUrls,
-        observeTopic, drainMillis, report, noDelay, sessionIdleMillis, sessions, queueDepth, subscriberSessions,
-        mqttVersion, maxInflight, publishTimeoutSeconds, extractMissing, outputDirectory, verifyCounts, null);
+  public ReplayOptions(
+      Path directory,
+      String broker,
+      double speed,
+      boolean sessionPerTopic,
+      String sessionPrefix,
+      Integer qos,
+      List<String> observeUrls,
+      String observeTopic,
+      long drainMillis,
+      Path report,
+      boolean noDelay,
+      long sessionIdleMillis,
+      int sessions,
+      int queueDepth,
+      int subscriberSessions,
+      String mqttVersion,
+      int maxInflight,
+      int publishTimeoutSeconds,
+      Path extractMissing,
+      Path outputDirectory,
+      boolean verifyCounts) {
+    this(
+        directory,
+        broker,
+        speed,
+        sessionPerTopic,
+        sessionPrefix,
+        qos,
+        observeUrls,
+        observeTopic,
+        drainMillis,
+        report,
+        noDelay,
+        sessionIdleMillis,
+        sessions,
+        queueDepth,
+        subscriberSessions,
+        mqttVersion,
+        maxInflight,
+        publishTimeoutSeconds,
+        extractMissing,
+        outputDirectory,
+        verifyCounts,
+        null);
   }
 
-  public ReplayOptions(Path directory, String broker, double speed, boolean sessionPerTopic,
-                       String sessionPrefix, Integer qos, List<String> observeUrls,
-                       String observeTopic, long drainMillis, Path report, boolean noDelay,
-                       long sessionIdleMillis, int sessions, int queueDepth, int subscriberSessions, String mqttVersion, int maxInflight,
-                       int publishTimeoutSeconds, Path extractMissing, Path outputDirectory) {
-    this(directory, broker, speed, sessionPerTopic, sessionPrefix, qos, observeUrls,
-        observeTopic, drainMillis, report, noDelay, sessionIdleMillis, sessions, queueDepth, subscriberSessions,
-        mqttVersion, maxInflight, publishTimeoutSeconds, extractMissing, outputDirectory, false);
+  public ReplayOptions(
+      Path directory,
+      String broker,
+      double speed,
+      boolean sessionPerTopic,
+      String sessionPrefix,
+      Integer qos,
+      List<String> observeUrls,
+      String observeTopic,
+      long drainMillis,
+      Path report,
+      boolean noDelay,
+      long sessionIdleMillis,
+      int sessions,
+      int queueDepth,
+      int subscriberSessions,
+      String mqttVersion,
+      int maxInflight,
+      int publishTimeoutSeconds,
+      Path extractMissing,
+      Path outputDirectory) {
+    this(
+        directory,
+        broker,
+        speed,
+        sessionPerTopic,
+        sessionPrefix,
+        qos,
+        observeUrls,
+        observeTopic,
+        drainMillis,
+        report,
+        noDelay,
+        sessionIdleMillis,
+        sessions,
+        queueDepth,
+        subscriberSessions,
+        mqttVersion,
+        maxInflight,
+        publishTimeoutSeconds,
+        extractMissing,
+        outputDirectory,
+        false);
   }
 
-  public ReplayOptions(Path directory, String broker, double speed, boolean sessionPerTopic,
-                       String sessionPrefix, Integer qos, List<String> observeUrls,
-                       String observeTopic, long drainMillis, Path report, boolean noDelay,
-                       long sessionIdleMillis, int sessions, int queueDepth, int subscriberSessions, String mqttVersion, int maxInflight, int publishTimeoutSeconds) {
-    this(directory, broker, speed, sessionPerTopic, sessionPrefix, qos, observeUrls,
-        observeTopic, drainMillis, report, noDelay, sessionIdleMillis, sessions, queueDepth, subscriberSessions,
-        mqttVersion, maxInflight, publishTimeoutSeconds, null, null);
+  public ReplayOptions(
+      Path directory,
+      String broker,
+      double speed,
+      boolean sessionPerTopic,
+      String sessionPrefix,
+      Integer qos,
+      List<String> observeUrls,
+      String observeTopic,
+      long drainMillis,
+      Path report,
+      boolean noDelay,
+      long sessionIdleMillis,
+      int sessions,
+      int queueDepth,
+      int subscriberSessions,
+      String mqttVersion,
+      int maxInflight,
+      int publishTimeoutSeconds) {
+    this(
+        directory,
+        broker,
+        speed,
+        sessionPerTopic,
+        sessionPrefix,
+        qos,
+        observeUrls,
+        observeTopic,
+        drainMillis,
+        report,
+        noDelay,
+        sessionIdleMillis,
+        sessions,
+        queueDepth,
+        subscriberSessions,
+        mqttVersion,
+        maxInflight,
+        publishTimeoutSeconds,
+        null,
+        null);
   }
 
-  public ReplayOptions(Path directory, String broker, double speed, boolean sessionPerTopic,
-                       String sessionPrefix, Integer qos, List<String> observeUrls,
-                       String observeTopic, long drainMillis, Path report, boolean noDelay,
-                       long sessionIdleMillis, int sessions, int queueDepth, int subscriberSessions, String mqttVersion, int maxInflight) {
-    this(directory, broker, speed, sessionPerTopic, sessionPrefix, qos, observeUrls,
-        observeTopic, drainMillis, report, noDelay, sessionIdleMillis, sessions, queueDepth, subscriberSessions, mqttVersion, maxInflight, 30);
+  public ReplayOptions(
+      Path directory,
+      String broker,
+      double speed,
+      boolean sessionPerTopic,
+      String sessionPrefix,
+      Integer qos,
+      List<String> observeUrls,
+      String observeTopic,
+      long drainMillis,
+      Path report,
+      boolean noDelay,
+      long sessionIdleMillis,
+      int sessions,
+      int queueDepth,
+      int subscriberSessions,
+      String mqttVersion,
+      int maxInflight) {
+    this(
+        directory,
+        broker,
+        speed,
+        sessionPerTopic,
+        sessionPrefix,
+        qos,
+        observeUrls,
+        observeTopic,
+        drainMillis,
+        report,
+        noDelay,
+        sessionIdleMillis,
+        sessions,
+        queueDepth,
+        subscriberSessions,
+        mqttVersion,
+        maxInflight,
+        30);
   }
 
-  public ReplayOptions(Path directory, String broker, double speed, boolean sessionPerTopic,
-                       String sessionPrefix, Integer qos, List<String> observeUrls,
-                       String observeTopic, long drainMillis, Path report, boolean noDelay,
-                       long sessionIdleMillis, int sessions, int queueDepth, int subscriberSessions, String mqttVersion) {
-    this(directory, broker, speed, sessionPerTopic, sessionPrefix, qos, observeUrls,
-        observeTopic, drainMillis, report, noDelay, sessionIdleMillis, sessions, queueDepth, subscriberSessions, mqttVersion, 100);
+  public ReplayOptions(
+      Path directory,
+      String broker,
+      double speed,
+      boolean sessionPerTopic,
+      String sessionPrefix,
+      Integer qos,
+      List<String> observeUrls,
+      String observeTopic,
+      long drainMillis,
+      Path report,
+      boolean noDelay,
+      long sessionIdleMillis,
+      int sessions,
+      int queueDepth,
+      int subscriberSessions,
+      String mqttVersion) {
+    this(
+        directory,
+        broker,
+        speed,
+        sessionPerTopic,
+        sessionPrefix,
+        qos,
+        observeUrls,
+        observeTopic,
+        drainMillis,
+        report,
+        noDelay,
+        sessionIdleMillis,
+        sessions,
+        queueDepth,
+        subscriberSessions,
+        mqttVersion,
+        100);
   }
 
-  public ReplayOptions(Path directory, String broker, double speed, boolean sessionPerTopic,
-                       String sessionPrefix, int qos, List<String> observeUrls,
-                       String observeTopic, long drainMillis, Path report, boolean noDelay,
-                       long sessionIdleMillis) {
-    this(directory, broker, speed, sessionPerTopic, sessionPrefix, qos, observeUrls,
-        observeTopic, drainMillis, report, noDelay, sessionIdleMillis, 0, 100);
+  public ReplayOptions(
+      Path directory,
+      String broker,
+      double speed,
+      boolean sessionPerTopic,
+      String sessionPrefix,
+      int qos,
+      List<String> observeUrls,
+      String observeTopic,
+      long drainMillis,
+      Path report,
+      boolean noDelay,
+      long sessionIdleMillis) {
+    this(
+        directory,
+        broker,
+        speed,
+        sessionPerTopic,
+        sessionPrefix,
+        qos,
+        observeUrls,
+        observeTopic,
+        drainMillis,
+        report,
+        noDelay,
+        sessionIdleMillis,
+        0,
+        100);
   }
 
-  public ReplayOptions(Path directory, String broker, double speed, boolean sessionPerTopic,
-                       String sessionPrefix, int qos, List<String> observeUrls,
-                       String observeTopic, long drainMillis, Path report, boolean noDelay,
-                       long sessionIdleMillis, int sessions, int queueDepth) {
-    this(directory, broker, speed, sessionPerTopic, sessionPrefix, qos, observeUrls,
-        observeTopic, drainMillis, report, noDelay, sessionIdleMillis, sessions, queueDepth, 1);
+  public ReplayOptions(
+      Path directory,
+      String broker,
+      double speed,
+      boolean sessionPerTopic,
+      String sessionPrefix,
+      int qos,
+      List<String> observeUrls,
+      String observeTopic,
+      long drainMillis,
+      Path report,
+      boolean noDelay,
+      long sessionIdleMillis,
+      int sessions,
+      int queueDepth) {
+    this(
+        directory,
+        broker,
+        speed,
+        sessionPerTopic,
+        sessionPrefix,
+        qos,
+        observeUrls,
+        observeTopic,
+        drainMillis,
+        report,
+        noDelay,
+        sessionIdleMillis,
+        sessions,
+        queueDepth,
+        1);
   }
 
-  public ReplayOptions(Path directory, String broker, double speed, boolean sessionPerTopic,
-                       String sessionPrefix, int qos, List<String> observeUrls,
-                       String observeTopic, long drainMillis, Path report, boolean noDelay,
-                       long sessionIdleMillis, int sessions, int queueDepth, int subscriberSessions) {
-    this(directory, broker, speed, sessionPerTopic, sessionPrefix, qos, observeUrls,
-        observeTopic, drainMillis, report, noDelay, sessionIdleMillis, sessions, queueDepth, subscriberSessions, "3.1.1");
+  public ReplayOptions(
+      Path directory,
+      String broker,
+      double speed,
+      boolean sessionPerTopic,
+      String sessionPrefix,
+      int qos,
+      List<String> observeUrls,
+      String observeTopic,
+      long drainMillis,
+      Path report,
+      boolean noDelay,
+      long sessionIdleMillis,
+      int sessions,
+      int queueDepth,
+      int subscriberSessions) {
+    this(
+        directory,
+        broker,
+        speed,
+        sessionPerTopic,
+        sessionPrefix,
+        qos,
+        observeUrls,
+        observeTopic,
+        drainMillis,
+        report,
+        noDelay,
+        sessionIdleMillis,
+        sessions,
+        queueDepth,
+        subscriberSessions,
+        "3.1.1");
   }
 
   public static ReplayOptions parse(String[] arguments) {
@@ -163,18 +514,22 @@ public record ReplayOptions(Path directory, String broker, double speed, boolean
         case "--no-delay" -> noDelay = true;
         case "--session-per-topic" -> sessionPerTopic = true;
         case "--session-prefix" -> sessionPrefix = value(arguments, ++i, option);
-        case "--session-idle-ms" -> sessionIdleMillis = Long.parseLong(value(arguments, ++i, option));
+        case "--session-idle-ms" ->
+            sessionIdleMillis = Long.parseLong(value(arguments, ++i, option));
         case "--sessions" -> {
           sessions = Integer.parseInt(value(arguments, ++i, option));
           if (sessions <= 0) {
             throw new IllegalArgumentException("--sessions must be positive");
           }
         }
-        case "--publish-timeout" -> publishTimeoutSeconds = Integer.parseInt(value(arguments, ++i, option));
+        case "--publish-timeout" ->
+            publishTimeoutSeconds = Integer.parseInt(value(arguments, ++i, option));
         case "--max-inflight" -> maxInflight = Integer.parseInt(value(arguments, ++i, option));
         case "--mqtt-version" -> mqttVersion = value(arguments, ++i, option);
-        case "--topic-alias-maximum" -> topicAliasMaximum = Integer.parseInt(value(arguments, ++i, option));
-        case "--subscriber-sessions" -> subscriberSessions = Integer.parseInt(value(arguments, ++i, option));
+        case "--topic-alias-maximum" ->
+            topicAliasMaximum = Integer.parseInt(value(arguments, ++i, option));
+        case "--subscriber-sessions" ->
+            subscriberSessions = Integer.parseInt(value(arguments, ++i, option));
         case "--queue-depth" -> queueDepth = Integer.parseInt(value(arguments, ++i, option));
         case "--qos" -> qos = Integer.parseInt(value(arguments, ++i, option));
         case "--qos-mixed" -> qosMixed = true;
@@ -194,10 +549,12 @@ public record ReplayOptions(Path directory, String broker, double speed, boolean
       throw new IllegalArgumentException("--dir must name an existing directory");
     }
     if ((extractMissing == null) != (outputDirectory == null)) {
-      throw new IllegalArgumentException("--extract-missing and --output-dir must be supplied together");
+      throw new IllegalArgumentException(
+          "--extract-missing and --output-dir must be supplied together");
     }
     if (extractMissing != null && !Files.isRegularFile(extractMissing)) {
-      throw new IllegalArgumentException("--extract-missing must name an existing validation report");
+      throw new IllegalArgumentException(
+          "--extract-missing must name an existing validation report");
     }
     if (extractMissing == null && (broker == null || broker.isBlank())) {
       throw new IllegalArgumentException("--broker is required");
@@ -206,10 +563,15 @@ public record ReplayOptions(Path directory, String broker, double speed, boolean
       throw new IllegalArgumentException("--speed must be finite and positive");
     }
     if (sessionPerTopic && sessionPrefix != null) {
-      throw new IllegalArgumentException("--session-per-topic and --session-prefix are mutually exclusive");
+      throw new IllegalArgumentException(
+          "--session-per-topic and --session-prefix are mutually exclusive");
     }
     if (sessionPrefix != null) {
-      if (sessionPrefix.isBlank() || sessionPrefix.equals("/") || sessionPrefix.contains("//") || sessionPrefix.contains("+") || sessionPrefix.contains("#")) {
+      if (sessionPrefix.isBlank()
+          || sessionPrefix.equals("/")
+          || sessionPrefix.contains("//")
+          || sessionPrefix.contains("+")
+          || sessionPrefix.contains("#")) {
         throw new IllegalArgumentException("--session-prefix must be a valid MQTT topic prefix");
       }
       while (sessionPrefix.endsWith("/")) {
@@ -220,7 +582,8 @@ public record ReplayOptions(Path directory, String broker, double speed, boolean
       throw new IllegalArgumentException("--queue-depth must be positive");
     }
     if (sessions > 0 && (sessionPerTopic || sessionPrefix != null)) {
-      throw new IllegalArgumentException("--sessions cannot be combined with dynamic session modes");
+      throw new IllegalArgumentException(
+          "--sessions cannot be combined with dynamic session modes");
     }
     if (qos != null && (qos < 0 || qos > 2)) {
       throw new IllegalArgumentException("--qos must be 0, 1 or 2");
@@ -234,8 +597,32 @@ public record ReplayOptions(Path directory, String broker, double speed, boolean
     if (observeTopic.isBlank()) {
       throw new IllegalArgumentException("--observe-topic must not be blank");
     }
-    return new ReplayOptions(directory, broker, speed, sessionPerTopic, sessionPrefix, qos,
-        observeUrls, observeTopic, drainMillis, report, noDelay, sessionIdleMillis, sessions, queueDepth, subscriberSessions, mqttVersion, maxInflight, publishTimeoutSeconds, extractMissing, outputDirectory, verifyCounts, dumpUrl, retainMode, qosMixed, topicAliasMaximum);
+    return new ReplayOptions(
+        directory,
+        broker,
+        speed,
+        sessionPerTopic,
+        sessionPrefix,
+        qos,
+        observeUrls,
+        observeTopic,
+        drainMillis,
+        report,
+        noDelay,
+        sessionIdleMillis,
+        sessions,
+        queueDepth,
+        subscriberSessions,
+        mqttVersion,
+        maxInflight,
+        publishTimeoutSeconds,
+        extractMissing,
+        outputDirectory,
+        verifyCounts,
+        dumpUrl,
+        retainMode,
+        qosMixed,
+        topicAliasMaximum);
   }
 
   private static String value(String[] arguments, int index, String option) {

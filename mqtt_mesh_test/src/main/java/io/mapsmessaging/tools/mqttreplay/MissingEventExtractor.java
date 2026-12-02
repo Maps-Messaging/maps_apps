@@ -17,8 +17,7 @@ import java.util.Set;
 
 /** Offline extraction of all original occurrences of reported missing message keys. */
 final class MissingEventExtractor {
-  private MissingEventExtractor() {
-  }
+  private MissingEventExtractor() {}
 
   static void extract(Path input, Path report, Path output) throws IOException {
     Map<MessageKey, Long> missing = readMissing(report);
@@ -48,9 +47,14 @@ final class MissingEventExtractor {
     for (MessageKey key : missing.keySet()) {
       topics.add(key.topic());
     }
-    System.out.printf("Extracting %,d missing keys across %,d topics from %,d files%n", missing.size(), topics.size(), files.size());
-    List<Scan> scans = NdjsonReplayReader.scanFiles(files,
-        file -> scan(file, destination.resolve(source.relativize(file)), topics, missing.keySet()));
+    System.out.printf(
+        "Extracting %,d missing keys across %,d topics from %,d files%n",
+        missing.size(), topics.size(), files.size());
+    List<Scan> scans =
+        NdjsonReplayReader.scanFiles(
+            files,
+            file ->
+                scan(file, destination.resolve(source.relativize(file)), topics, missing.keySet()));
     Map<MessageKey, Long> found = new HashMap<>();
     long total = 0;
     long invalid = 0;
@@ -66,16 +70,22 @@ final class MissingEventExtractor {
       if (count > 0) {
         matchedKeys++;
       }
-      System.out.printf("topic=%s hash=%s reportedMissing=%,d sourceOccurrences=%,d%n",
+      System.out.printf(
+          "topic=%s hash=%s reportedMissing=%,d sourceOccurrences=%,d%n",
           key.topic(), key.payloadHash(), entry.getValue(), count);
       if (count < entry.getValue()) {
-        System.err.printf("WARNING: fewer source occurrences than reported missing for %s %s%n", key.topic(), key.payloadHash());
+        System.err.printf(
+            "WARNING: fewer source occurrences than reported missing for %s %s%n",
+            key.topic(), key.payloadHash());
       }
     }
-    System.out.printf("Extraction complete: %,d original records, %,d/%d keys found, %,d invalid source records skipped, output=%s%n",
+    System.out.printf(
+        "Extraction complete: %,d original records, %,d/%d keys found, %,d invalid source records skipped, output=%s%n",
         total, matchedKeys, missing.size(), invalid, destination);
     if (matchedKeys != missing.size()) {
-      System.err.printf("WARNING: %,d missing keys were not found in source logs%n", missing.size() - matchedKeys);
+      System.err.printf(
+          "WARNING: %,d missing keys were not found in source logs%n",
+          missing.size() - matchedKeys);
     }
   }
 
@@ -88,7 +98,8 @@ final class MissingEventExtractor {
       throw new IllegalArgumentException("Invalid validation report");
     }
     Map<MessageKey, Long> missing = new HashMap<>();
-    // Observer aggregates may cap samples; use both lists and union keys, never sum observer duplicates.
+    // Observer aggregates may cap samples; use both lists and union keys, never sum observer
+    // duplicates.
     for (ValidationReport.ObserverResult observer : validation.observers()) {
       addSamples(observer, missing);
     }
@@ -100,29 +111,36 @@ final class MissingEventExtractor {
     return Map.copyOf(missing);
   }
 
-  private static void addSamples(ValidationReport.ObserverResult observer, Map<MessageKey, Long> missing) {
+  private static void addSamples(
+      ValidationReport.ObserverResult observer, Map<MessageKey, Long> missing) {
     if (observer == null || observer.mismatchSamples() == null) {
       throw new IllegalArgumentException("Invalid observer validation report");
     }
     if (observer.mismatchKeys() > observer.mismatchSamples().size()) {
-      System.err.printf("WARNING: %s report contains %,d of %,d mismatch keys; additional session samples may be available%n",
+      System.err.printf(
+          "WARNING: %s report contains %,d of %,d mismatch keys; additional session samples may be available%n",
           observer.name(), observer.mismatchSamples().size(), observer.mismatchKeys());
     }
     for (ValidationReport.Mismatch sample : observer.mismatchSamples()) {
       if (sample.expected() <= sample.received()) {
         continue;
       }
-      if (sample.topic() == null || sample.topic().isBlank() || sample.payloadHash() == null
+      if (sample.topic() == null
+          || sample.topic().isBlank()
+          || sample.payloadHash() == null
           || !sample.payloadHash().matches("[0-9a-fA-F]{64}")) {
         throw new IllegalArgumentException("Invalid missing-message sample in " + observer.name());
       }
-      MessageKey key = new MessageKey(sample.topic(), sample.payloadHash().toLowerCase(Locale.ROOT));
+      MessageKey key =
+          new MessageKey(sample.topic(), sample.payloadHash().toLowerCase(Locale.ROOT));
       missing.merge(key, sample.expected() - sample.received(), Math::max);
     }
   }
 
-  private static Scan scan(Path input, Path output, Set<String> topics, Set<MessageKey> keys) throws IOException {
-    // Keep source relative paths and names, including gzip suffix, to preserve timestamp tie ordering.
+  private static Scan scan(Path input, Path output, Set<String> topics, Set<MessageKey> keys)
+      throws IOException {
+    // Keep source relative paths and names, including gzip suffix, to preserve timestamp tie
+    // ordering.
     Map<MessageKey, Long> found = new HashMap<>();
     long records = 0;
     long invalid = 0;
@@ -172,9 +190,12 @@ final class MissingEventExtractor {
 
   private static BufferedWriter openOutput(Path output) throws IOException {
     if (output.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".gz")) {
-      java.io.OutputStream stream = Files.newOutputStream(output, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+      java.io.OutputStream stream =
+          Files.newOutputStream(output, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
       try {
-        return new BufferedWriter(new java.io.OutputStreamWriter(new java.util.zip.GZIPOutputStream(stream), StandardCharsets.UTF_8));
+        return new BufferedWriter(
+            new java.io.OutputStreamWriter(
+                new java.util.zip.GZIPOutputStream(stream), StandardCharsets.UTF_8));
       } catch (IOException | RuntimeException exception) {
         try {
           stream.close();
@@ -184,9 +205,9 @@ final class MissingEventExtractor {
         throw exception;
       }
     }
-    return Files.newBufferedWriter(output, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+    return Files.newBufferedWriter(
+        output, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
   }
 
-  private record Scan(long records, long invalid, Map<MessageKey, Long> found) {
-  }
+  private record Scan(long records, long invalid, Map<MessageKey, Long> found) {}
 }

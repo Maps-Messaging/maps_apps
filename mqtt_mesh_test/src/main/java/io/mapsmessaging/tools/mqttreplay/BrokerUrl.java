@@ -4,8 +4,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 
 final class BrokerUrl {
-  private BrokerUrl() {
-  }
+  private BrokerUrl() {}
 
   static String normalize(String value) {
     try {

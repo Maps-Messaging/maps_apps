@@ -60,6 +60,150 @@ final class McpServerRunner {
     this.database = database;
   }
 
+  static boolean isReadOnlySql(String sql) {
+    if (sql == null) {
+      return false;
+    }
+
+    String normalized = stripSqlLiteralsAndComments(sql).trim().toUpperCase(Locale.ROOT);
+    return READ_ONLY_PREFIX.matcher(normalized).find()
+        && !MUTATING_KEYWORD.matcher(normalized).find();
+  }
+
+  static Set<String> allowedHttpHosts(String bindAddress) {
+    Set<String> hosts = new LinkedHashSet<>();
+    addHost(hosts, "localhost");
+    addHost(hosts, "127.0.0.1");
+    addHost(hosts, "::1");
+
+    if (!isWildcardBind(bindAddress)) {
+      addHost(hosts, bindAddress);
+    }
+
+    try {
+      InetAddress localHost = InetAddress.getLocalHost();
+      addHost(hosts, localHost.getHostName());
+      addHost(hosts, localHost.getCanonicalHostName());
+      addHost(hosts, localHost.getHostAddress());
+    } catch (Exception ignored) {
+      // Local host discovery is best effort.
+    }
+
+    try {
+      Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
+      if (interfaces != null) {
+        while (interfaces.hasMoreElements()) {
+          Enumeration<InetAddress> addresses = interfaces.nextElement().getInetAddresses();
+          while (addresses.hasMoreElements()) {
+            addHost(hosts, addresses.nextElement().getHostAddress());
+          }
+        }
+      }
+    } catch (SocketException ignored) {
+      // Interface discovery is best effort.
+    }
+
+    return Set.copyOf(hosts);
+  }
+
+  private static boolean isWildcardBind(String bindAddress) {
+    return "0.0.0.0".equals(bindAddress)
+        || "::".equals(bindAddress)
+        || "[::]".equals(bindAddress);
+  }
+
+  private static void addHost(Set<String> hosts, String value) {
+    if (value == null || value.isBlank() || isWildcardBind(value)) {
+      return;
+    }
+
+    String host = value;
+    int zoneIndex = host.indexOf('%');
+    if (zoneIndex >= 0) {
+      host = host.substring(0, zoneIndex);
+    }
+    if (host.contains(":") && !host.startsWith("[")) {
+      host = "[" + host + "]";
+    }
+    hosts.add(host);
+  }
+
+  private static String stripSqlLiteralsAndComments(String sql) {
+    StringBuilder stripped = new StringBuilder(sql.length());
+    boolean singleQuoted = false;
+    boolean doubleQuoted = false;
+    boolean lineComment = false;
+    boolean blockComment = false;
+
+    for (int index = 0; index < sql.length(); index++) {
+      char current = sql.charAt(index);
+      char next = index + 1 < sql.length() ? sql.charAt(index + 1) : '\0';
+
+      if (lineComment) {
+        if (current == '\n' || current == '\r') {
+          lineComment = false;
+          stripped.append(current);
+        } else {
+          stripped.append(' ');
+        }
+        continue;
+      }
+
+      if (blockComment) {
+        if (current == '*' && next == '/') {
+          stripped.append("  ");
+          index++;
+          blockComment = false;
+        } else {
+          stripped.append(' ');
+        }
+        continue;
+      }
+
+      if (singleQuoted) {
+        stripped.append(' ');
+        if (current == '\'' && next == '\'') {
+          stripped.append(' ');
+          index++;
+        } else if (current == '\'') {
+          singleQuoted = false;
+        }
+        continue;
+      }
+
+      if (doubleQuoted) {
+        stripped.append(' ');
+        if (current == '"' && next == '"') {
+          stripped.append(' ');
+          index++;
+        } else if (current == '"') {
+          doubleQuoted = false;
+        }
+        continue;
+      }
+
+      if (current == '-' && next == '-') {
+        stripped.append("  ");
+        index++;
+        lineComment = true;
+      } else if (current == '/' && next == '*') {
+        stripped.append("  ");
+        index++;
+        blockComment = true;
+      } else if (current == '\'') {
+        stripped.append(' ');
+        singleQuoted = true;
+      } else if (current == '"') {
+        stripped.append(' ');
+        doubleQuoted = true;
+      } else {
+        stripped.append(current);
+      }
+    }
+
+    return stripped.toString();
+  }
+
   void run() throws Exception {
     prepareForMcp();
 
@@ -179,52 +323,6 @@ final class McpServerRunner {
     result.addProperty("relation", relation);
     result.add("columns", values);
     return GSON.toJson(result);
-  }
-
-  static boolean isReadOnlySql(String sql) {
-    if (sql == null) {
-      return false;
-    }
-
-    String normalized = stripSqlLiteralsAndComments(sql).trim().toUpperCase(Locale.ROOT);
-    return READ_ONLY_PREFIX.matcher(normalized).find()
-        && !MUTATING_KEYWORD.matcher(normalized).find();
-  }
-
-  static Set<String> allowedHttpHosts(String bindAddress) {
-    Set<String> hosts = new LinkedHashSet<>();
-    addHost(hosts, "localhost");
-    addHost(hosts, "127.0.0.1");
-    addHost(hosts, "::1");
-
-    if (!isWildcardBind(bindAddress)) {
-      addHost(hosts, bindAddress);
-    }
-
-    try {
-      InetAddress localHost = InetAddress.getLocalHost();
-      addHost(hosts, localHost.getHostName());
-      addHost(hosts, localHost.getCanonicalHostName());
-      addHost(hosts, localHost.getHostAddress());
-    } catch (Exception ignored) {
-      // Local host discovery is best effort.
-    }
-
-    try {
-      Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
-      if (interfaces != null) {
-        while (interfaces.hasMoreElements()) {
-          Enumeration<InetAddress> addresses = interfaces.nextElement().getInetAddresses();
-          while (addresses.hasMoreElements()) {
-            addHost(hosts, addresses.nextElement().getHostAddress());
-          }
-        }
-      }
-    } catch (SocketException ignored) {
-      // Interface discovery is best effort.
-    }
-
-    return Set.copyOf(hosts);
   }
 
   private McpSyncServer buildServer(McpServer.SyncSpecification<?> specification) {
@@ -420,104 +518,6 @@ final class McpServerRunner {
       return booleanValue;
     }
     throw new IllegalArgumentException("Argument " + name + " must be a boolean");
-  }
-
-  private static boolean isWildcardBind(String bindAddress) {
-    return "0.0.0.0".equals(bindAddress)
-        || "::".equals(bindAddress)
-        || "[::]".equals(bindAddress);
-  }
-
-  private static void addHost(Set<String> hosts, String value) {
-    if (value == null || value.isBlank() || isWildcardBind(value)) {
-      return;
-    }
-
-    String host = value;
-    int zoneIndex = host.indexOf('%');
-    if (zoneIndex >= 0) {
-      host = host.substring(0, zoneIndex);
-    }
-    if (host.contains(":") && !host.startsWith("[")) {
-      host = "[" + host + "]";
-    }
-    hosts.add(host);
-  }
-
-  private static String stripSqlLiteralsAndComments(String sql) {
-    StringBuilder stripped = new StringBuilder(sql.length());
-    boolean singleQuoted = false;
-    boolean doubleQuoted = false;
-    boolean lineComment = false;
-    boolean blockComment = false;
-
-    for (int index = 0; index < sql.length(); index++) {
-      char current = sql.charAt(index);
-      char next = index + 1 < sql.length() ? sql.charAt(index + 1) : '\0';
-
-      if (lineComment) {
-        if (current == '\n' || current == '\r') {
-          lineComment = false;
-          stripped.append(current);
-        } else {
-          stripped.append(' ');
-        }
-        continue;
-      }
-
-      if (blockComment) {
-        if (current == '*' && next == '/') {
-          stripped.append("  ");
-          index++;
-          blockComment = false;
-        } else {
-          stripped.append(' ');
-        }
-        continue;
-      }
-
-      if (singleQuoted) {
-        stripped.append(' ');
-        if (current == '\'' && next == '\'') {
-          stripped.append(' ');
-          index++;
-        } else if (current == '\'') {
-          singleQuoted = false;
-        }
-        continue;
-      }
-
-      if (doubleQuoted) {
-        stripped.append(' ');
-        if (current == '"' && next == '"') {
-          stripped.append(' ');
-          index++;
-        } else if (current == '"') {
-          doubleQuoted = false;
-        }
-        continue;
-      }
-
-      if (current == '-' && next == '-') {
-        stripped.append("  ");
-        index++;
-        lineComment = true;
-      } else if (current == '/' && next == '*') {
-        stripped.append("  ");
-        index++;
-        blockComment = true;
-      } else if (current == '\'') {
-        stripped.append(' ');
-        singleQuoted = true;
-      } else if (current == '"') {
-        stripped.append(' ');
-        doubleQuoted = true;
-      } else {
-        stripped.append(current);
-      }
-    }
-
-    return stripped.toString();
   }
 
   private static final class EofSignalInputStream extends FilterInputStream {

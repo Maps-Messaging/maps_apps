@@ -2,7 +2,6 @@ package io.mapsmessaging.tools.mavlink.replay;
 
 import io.mapsmessaging.tools.udphelpers.common.UdpPacketRecord;
 import io.mapsmessaging.tools.udphelpers.replay.UdpPacketRecordReader;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;

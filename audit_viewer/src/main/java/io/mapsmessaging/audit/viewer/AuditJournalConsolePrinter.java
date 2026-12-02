@@ -48,12 +48,10 @@ public class AuditJournalConsolePrinter {
         "Action",
         "Outcome",
         "Message",
-        "Validation"
-    );
+        "Validation");
 
     System.out.println(
-        "----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------"
-    );
+        "----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------");
   }
 
   private void printRecord(AuditRecordView record) {
@@ -70,14 +68,14 @@ public class AuditJournalConsolePrinter {
         truncate(record.getAction(), 20),
         truncate(record.getOutcome(), 12),
         truncate(record.getMessageCode(), 40),
-        truncate(record.getValidationMessage(), 30)
-    );
+        truncate(record.getValidationMessage(), 30));
   }
 
   private void printSummary(List<AuditRecordView> records) {
-    long validCount = records.stream()
-        .filter(record -> record.getStatus() == AuditRecordVerificationStatus.VALID)
-        .count();
+    long validCount =
+        records.stream()
+            .filter(record -> record.getStatus() == AuditRecordVerificationStatus.VALID)
+            .count();
 
     long invalidCount = records.size() - validCount;
 

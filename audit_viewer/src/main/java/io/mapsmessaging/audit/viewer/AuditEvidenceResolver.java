@@ -29,7 +29,8 @@ import java.util.Locale;
 
 public class AuditEvidenceResolver {
 
-  private final Gson prettyGson = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+  private final Gson prettyGson =
+      new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
   private final Path auditRoot;
   private final Path payloadRoot;
   private final Path taskEvidenceRoot;
@@ -47,7 +48,8 @@ public class AuditEvidenceResolver {
   public List<AuditPayloadEvidence> resolvePayloads(AuditRecordView record) {
     List<AuditPayloadEvidence> result = new ArrayList<>();
     JsonObject rawRecord = record.getRawRecord();
-    if (rawRecord == null || !rawRecord.has("payloadReferences")
+    if (rawRecord == null
+        || !rawRecord.has("payloadReferences")
         || !rawRecord.get("payloadReferences").isJsonArray()) {
       return result;
     }
@@ -85,7 +87,8 @@ public class AuditEvidenceResolver {
 
   public String taskId(AuditRecordView record) {
     JsonObject rawRecord = record.getRawRecord();
-    if (rawRecord == null || !rawRecord.has("attributes")
+    if (rawRecord == null
+        || !rawRecord.has("attributes")
         || !rawRecord.get("attributes").isJsonObject()) {
       return "";
     }
@@ -124,19 +127,35 @@ public class AuditEvidenceResolver {
   private AuditPayloadEvidence resolvePayload(JsonObject reference) {
     String relativePath = string(reference, "path");
     if (relativePath.isBlank()) {
-      return new AuditPayloadEvidence(reference.deepCopy(), null, false, false, false,
-          "", 0, "", "Missing payload path");
+      return new AuditPayloadEvidence(
+          reference.deepCopy(), null, false, false, false, "", 0, "", "Missing payload path");
     }
 
     Path payloadPath = payloadRoot.resolve(relativePath).normalize();
     if (!payloadPath.startsWith(payloadRoot)) {
-      return new AuditPayloadEvidence(reference.deepCopy(), payloadPath, false, false, false,
-          "", 0, "", "Payload path escapes audit payload root");
+      return new AuditPayloadEvidence(
+          reference.deepCopy(),
+          payloadPath,
+          false,
+          false,
+          false,
+          "",
+          0,
+          "",
+          "Payload path escapes audit payload root");
     }
 
     if (!Files.isRegularFile(payloadPath)) {
-      return new AuditPayloadEvidence(reference.deepCopy(), payloadPath, false, true, false,
-          "", 0, "", "Payload file is missing");
+      return new AuditPayloadEvidence(
+          reference.deepCopy(),
+          payloadPath,
+          false,
+          true,
+          false,
+          "",
+          0,
+          "",
+          "Payload file is missing");
     }
 
     try {
@@ -145,24 +164,41 @@ public class AuditEvidenceResolver {
       String expected = string(reference, "sha256");
       boolean shaValid = !expected.isBlank() && expected.equalsIgnoreCase(calculated);
       String rendered = renderPayload(reference, bytes);
-      return new AuditPayloadEvidence(reference.deepCopy(), payloadPath, true, true, shaValid,
-          calculated, bytes.length, rendered, shaValid ? "SHA-256 valid" : "SHA-256 mismatch");
+      return new AuditPayloadEvidence(
+          reference.deepCopy(),
+          payloadPath,
+          true,
+          true,
+          shaValid,
+          calculated,
+          bytes.length,
+          rendered,
+          shaValid ? "SHA-256 valid" : "SHA-256 mismatch");
     } catch (IOException exception) {
-      return new AuditPayloadEvidence(reference.deepCopy(), payloadPath, false, true, false,
-          "", 0, "", "Unable to read payload: " + exception.getMessage());
+      return new AuditPayloadEvidence(
+          reference.deepCopy(),
+          payloadPath,
+          false,
+          true,
+          false,
+          "",
+          0,
+          "",
+          "Unable to read payload: " + exception.getMessage());
     }
   }
 
   private String renderPayload(JsonObject reference, byte[] bytes) {
     String contentType = string(reference, "contentType").toLowerCase(Locale.ROOT);
     String path = string(reference, "path").toLowerCase(Locale.ROOT);
-    boolean textual = contentType.startsWith("text/")
-        || contentType.contains("json")
-        || contentType.contains("xml")
-        || path.endsWith(".json")
-        || path.endsWith(".jsonl")
-        || path.endsWith(".txt")
-        || path.endsWith(".xml");
+    boolean textual =
+        contentType.startsWith("text/")
+            || contentType.contains("json")
+            || contentType.contains("xml")
+            || path.endsWith(".json")
+            || path.endsWith(".jsonl")
+            || path.endsWith(".txt")
+            || path.endsWith(".xml");
 
     if (!textual) {
       return Base64.getEncoder().encodeToString(bytes);

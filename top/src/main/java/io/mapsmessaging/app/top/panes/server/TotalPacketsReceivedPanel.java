@@ -25,7 +25,8 @@ import io.mapsmessaging.dto.rest.ServerStatisticsDTO;
 
 public class TotalPacketsReceivedPanel extends ServerStatsUpdate {
 
-  public TotalPacketsReceivedPanel(int row, int col, TextGraphics labelText, TextGraphics valueText) {
+  public TotalPacketsReceivedPanel(
+      int row, int col, TextGraphics labelText, TextGraphics valueText) {
     super(row, col, "Pkts In: ", labelText, valueText, new DecimalSizeFormatter(6));
   }
 

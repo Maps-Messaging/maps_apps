@@ -34,11 +34,12 @@ public class NdjsonLogWriter implements LogWriter {
 
     LogFiles.createFileIfAbsent(outputPath);
 
-    writer = Files.newBufferedWriter(
-        outputPath,
-        StandardCharsets.UTF_8,
-        StandardOpenOption.CREATE,
-        StandardOpenOption.APPEND);
+    writer =
+        Files.newBufferedWriter(
+            outputPath,
+            StandardCharsets.UTF_8,
+            StandardOpenOption.CREATE,
+            StandardOpenOption.APPEND);
 
     closeWriter = true;
   }

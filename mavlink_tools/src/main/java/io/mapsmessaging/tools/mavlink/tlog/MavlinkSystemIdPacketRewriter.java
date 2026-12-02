@@ -5,7 +5,6 @@ import io.mapsmessaging.mavlink.message.MessageRegistry;
 import io.mapsmessaging.mavlink.message.X25Crc;
 import io.mapsmessaging.tools.mavlink.replay.MavlinkPacketInfo;
 import io.mapsmessaging.tools.mavlink.replay.MavlinkPacketReader;
-
 import java.io.IOException;
 
 public class MavlinkSystemIdPacketRewriter {

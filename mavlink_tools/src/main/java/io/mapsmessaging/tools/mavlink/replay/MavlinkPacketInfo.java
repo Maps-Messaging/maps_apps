@@ -9,6 +9,4 @@ public record MavlinkPacketInfo(
     int messageId,
     boolean signedPacket,
     int packetLength,
-    int crc
-) {
-}
+    int crc) {}

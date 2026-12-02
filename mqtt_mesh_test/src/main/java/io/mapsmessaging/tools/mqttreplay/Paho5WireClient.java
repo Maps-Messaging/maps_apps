@@ -3,8 +3,8 @@ package io.mapsmessaging.tools.mqttreplay;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
-import org.eclipse.paho.mqttv5.client.MqttActionListener;
 import org.eclipse.paho.mqttv5.client.IMqttToken;
+import org.eclipse.paho.mqttv5.client.MqttActionListener;
 import org.eclipse.paho.mqttv5.client.MqttAsyncClient;
 import org.eclipse.paho.mqttv5.client.MqttCallback;
 import org.eclipse.paho.mqttv5.client.MqttConnectionOptions;
@@ -25,8 +25,7 @@ final class Paho5WireClient implements MqttWireClient {
     this(url, id, timeout, received, disconnected, received == null ? 0 : ReplayOptions.DEFAULT_TOPIC_ALIAS_MAXIMUM);
   }
 
-  Paho5WireClient(String url, String id, long timeout,
-                  MqttWireClient.QosReceiver received, Consumer<String> disconnected, int topicAliasMaximum) throws Exception {
+  Paho5WireClient(String url, String id, long timeout, MqttWireClient.QosReceiver received, Consumer<String> disconnected, int topicAliasMaximum) throws Exception {
     this.timeout = timeout;
     this.topicAliasMaximum = topicAliasMaximum;
     client = new MqttAsyncClient(url, id, new MemoryPersistence());

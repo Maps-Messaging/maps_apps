@@ -24,7 +24,6 @@ import io.mapsmessaging.app.top.panes.PaneUpdate;
 import io.mapsmessaging.app.top.panes.interfaces.row.InterfacesStatusRowPanel;
 import io.mapsmessaging.dto.rest.interfaces.InterfaceStatusDTO;
 import io.mapsmessaging.rest.responses.InterfaceStatusResponse;
-
 import java.util.ArrayList;
 import java.util.List;
 
@@ -35,7 +34,12 @@ public class InterfacesPane extends PaneUpdate {
   private final TextGraphics headerText;
   private final TextGraphics labelText;
 
-  public InterfacesPane(int startRow, int maxRows, TextGraphics labelText, TextGraphics valueText, TextGraphics headerText) {
+  public InterfacesPane(
+      int startRow,
+      int maxRows,
+      TextGraphics labelText,
+      TextGraphics valueText,
+      TextGraphics headerText) {
     this.startRow = startRow + 1;
     this.headerText = headerText;
     this.labelText = labelText;
@@ -49,14 +53,16 @@ public class InterfacesPane extends PaneUpdate {
   @Override
   public void update(Object obj) {
     if (!enabled) return;
-    if (!(obj instanceof InterfaceStatusResponse)) {
+    if (!(obj instanceof InterfaceStatusResponse statusMessage)) {
       return;
     }
     clear(labelText, startRow - 1, startRow + rowList.size());
-    InterfaceStatusResponse statusMessage = (InterfaceStatusResponse) obj;
     List<InterfaceStatusDTO> statusList = statusMessage.getData();
-    sort(statusList);                         //  "12345678901234567890123456789012345"
-    headerText.putString(0, startRow - 1, "        NAME                   |CONN|ERRS|PKTS IN |PKTS OUT|BYTES IN|BYTES OUT|");
+    sort(statusList); //  "12345678901234567890123456789012345"
+    headerText.putString(
+        0,
+        startRow - 1,
+        "        NAME                   |CONN|ERRS|PKTS IN |PKTS OUT|BYTES IN|BYTES OUT|");
     int len = Math.min(rowList.size(), statusList.size());
     for (int x = 0; x < len; x++) {
       InterfaceStatusDTO status = statusList.get(x);
@@ -66,11 +72,21 @@ public class InterfacesPane extends PaneUpdate {
   }
 
   private void sort(List<InterfaceStatusDTO> list) {
-    list.sort((o1, o2) -> {
-      float val1 = o1.getBytesReceived() + o1.getBytesSent() + o1.getMessagesSent() + o1.getTotalMessagesReceived() + o1.getConnections();
-      float val2 = o2.getBytesReceived() + o2.getBytesSent() + o2.getMessagesSent() + o2.getTotalMessagesReceived() + o2.getConnections();
-      return Float.compare(val2, val1);
-    });
+    list.sort(
+        (o1, o2) -> {
+          float val1 =
+              o1.getBytesReceived()
+                  + o1.getBytesSent()
+                  + o1.getMessagesSent()
+                  + o1.getTotalMessagesReceived()
+                  + o1.getConnections();
+          float val2 =
+              o2.getBytesReceived()
+                  + o2.getBytesSent()
+                  + o2.getMessagesSent()
+                  + o2.getTotalMessagesReceived()
+                  + o2.getConnections();
+          return Float.compare(val2, val1);
+        });
   }
-
 }

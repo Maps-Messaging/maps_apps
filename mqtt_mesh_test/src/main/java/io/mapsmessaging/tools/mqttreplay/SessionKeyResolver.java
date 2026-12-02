@@ -1,8 +1,7 @@
 package io.mapsmessaging.tools.mqttreplay;
 
 final class SessionKeyResolver {
-  private SessionKeyResolver() {
-  }
+  private SessionKeyResolver() {}
 
   static String resolve(String topic, boolean sessionPerTopic, String sessionPrefix) {
     if (sessionPrefix == null) {

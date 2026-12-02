@@ -22,15 +22,13 @@ final class QueryResultPrinter {
 
   private final Gson gson = new GsonBuilder().disableHtmlEscaping().create();
 
-  long print(ResultSet resultSet, QueryOutputFormat format, PrintWriter output) throws SQLException {
+  long print(ResultSet resultSet, QueryOutputFormat format, PrintWriter output)
+      throws SQLException {
     return print(resultSet, format, output, Long.MAX_VALUE);
   }
 
-  long print(
-      ResultSet resultSet,
-      QueryOutputFormat format,
-      PrintWriter output,
-      long maxRows) throws SQLException {
+  long print(ResultSet resultSet, QueryOutputFormat format, PrintWriter output, long maxRows)
+      throws SQLException {
     if (maxRows < 0) {
       throw new IllegalArgumentException("maxRows must be zero or greater");
     }
@@ -88,8 +86,7 @@ final class QueryResultPrinter {
     return rows;
   }
 
-  private long printCsv(ResultSet resultSet, PrintWriter output, long maxRows)
-      throws SQLException {
+  private long printCsv(ResultSet resultSet, PrintWriter output, long maxRows) throws SQLException {
     ResultSetMetaData metadata = resultSet.getMetaData();
     int columnCount = metadata.getColumnCount();
     for (int column = 1; column <= columnCount; column++) {
@@ -115,8 +112,7 @@ final class QueryResultPrinter {
     return rows;
   }
 
-  private long printRaw(ResultSet resultSet, PrintWriter output, long maxRows)
-      throws SQLException {
+  private long printRaw(ResultSet resultSet, PrintWriter output, long maxRows) throws SQLException {
     ResultSetMetaData metadata = resultSet.getMetaData();
     if (metadata.getColumnCount() != 1) {
       throw new IllegalArgumentException("Raw output requires exactly one selected column");

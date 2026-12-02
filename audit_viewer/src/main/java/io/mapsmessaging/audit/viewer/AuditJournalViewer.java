@@ -52,9 +52,7 @@ public class AuditJournalViewer {
 
   public AuditJournalViewer(EdECPublicKey publicKey) {
     this.publicKey = publicKey;
-    this.gson = new GsonBuilder()
-        .disableHtmlEscaping()
-        .create();
+    this.gson = new GsonBuilder().disableHtmlEscaping().create();
     this.auditCrypto = new AuditCrypto();
   }
 
@@ -69,48 +67,39 @@ public class AuditJournalViewer {
   public List<AuditRecordView> readAndVerify(List<Path> journalPaths) throws IOException {
     List<AuditRecordView> records = new ArrayList<>();
 
-    VerificationState verificationState = new VerificationState(
-        1,
-        GENESIS_HASH,
-        false
-    );
+    VerificationState verificationState = new VerificationState(1, GENESIS_HASH, false);
 
     for (Path journalPath : journalPaths) {
-      verificationState = readAndVerifyJournal(
-          journalPath,
-          records,
-          verificationState
-      );
+      verificationState = readAndVerifyJournal(journalPath, records, verificationState);
     }
 
     return records;
   }
 
   private VerificationState readAndVerifyJournal(
-      Path journalPath,
-      List<AuditRecordView> records,
-      VerificationState verificationState
-  ) throws IOException {
+      Path journalPath, List<AuditRecordView> records, VerificationState verificationState)
+      throws IOException {
     long lineNumber = 0;
     long expectedSequenceNumber = verificationState.expectedSequenceNumber();
     String previousRecordHash = verificationState.previousRecordHash();
     boolean chainAlreadyBroken = verificationState.chainAlreadyBroken();
 
-    try (BufferedReader bufferedReader = Files.newBufferedReader(journalPath, StandardCharsets.UTF_8)) {
+    try (BufferedReader bufferedReader =
+        Files.newBufferedReader(journalPath, StandardCharsets.UTF_8)) {
       String line = bufferedReader.readLine();
 
       while (line != null) {
         lineNumber++;
 
         if (!line.isBlank()) {
-          AuditRecordView recordView = verifyLine(
-              journalPath,
-              line,
-              lineNumber,
-              expectedSequenceNumber,
-              previousRecordHash,
-              chainAlreadyBroken
-          );
+          AuditRecordView recordView =
+              verifyLine(
+                  journalPath,
+                  line,
+                  lineNumber,
+                  expectedSequenceNumber,
+                  previousRecordHash,
+                  chainAlreadyBroken);
 
           records.add(recordView);
 
@@ -134,11 +123,7 @@ public class AuditJournalViewer {
       }
     }
 
-    return new VerificationState(
-        expectedSequenceNumber,
-        previousRecordHash,
-        chainAlreadyBroken
-    );
+    return new VerificationState(expectedSequenceNumber, previousRecordHash, chainAlreadyBroken);
   }
 
   private AuditRecordView verifyLine(
@@ -147,16 +132,11 @@ public class AuditJournalViewer {
       long lineNumber,
       long expectedSequenceNumber,
       String previousRecordHash,
-      boolean chainAlreadyBroken
-  ) {
+      boolean chainAlreadyBroken) {
     try {
       JsonObject journalObject = gson.fromJson(line, JsonObject.class);
 
-      AuditRecordView recordView = createRecordView(
-          journalPath,
-          lineNumber,
-          journalObject
-      );
+      AuditRecordView recordView = createRecordView(journalPath, lineNumber, journalObject);
 
       if (chainAlreadyBroken) {
         recordView.setStatus(AuditRecordVerificationStatus.INVALID);
@@ -183,20 +163,15 @@ public class AuditJournalViewer {
       if (sequenceNumber != expectedSequenceNumber) {
         return invalid(
             recordView,
-            "Expected sequence " + expectedSequenceNumber + " but found " + sequenceNumber
-        );
+            "Expected sequence " + expectedSequenceNumber + " but found " + sequenceNumber);
       }
 
       if (!previousRecordHash.equals(storedPreviousRecordHash)) {
-        return invalid(
-            recordView,
-            "Previous hash mismatch"
-        );
+        return invalid(recordView, "Previous hash mismatch");
       }
 
-      String storedSignature = journalObject.has("signature")
-          ? journalObject.get("signature").getAsString()
-          : "";
+      String storedSignature =
+          journalObject.has("signature") ? journalObject.get("signature").getAsString() : "";
 
       journalObject.remove("recordHash");
       journalObject.remove("signature");
@@ -205,24 +180,15 @@ public class AuditJournalViewer {
       String calculatedHash = auditCrypto.sha256Hex(canonicalJson);
 
       if (!calculatedHash.equals(storedRecordHash)) {
-        return invalid(
-            recordView,
-            "Record hash mismatch"
-        );
+        return invalid(recordView, "Record hash mismatch");
       }
 
       if (publicKey != null && storedSignature != null && !storedSignature.isBlank()) {
-        boolean signatureValid = auditCrypto.verifySignature(
-            publicKey,
-            storedRecordHash,
-            storedSignature
-        );
+        boolean signatureValid =
+            auditCrypto.verifySignature(publicKey, storedRecordHash, storedSignature);
 
         if (!signatureValid) {
-          return invalid(
-              recordView,
-              "Signature mismatch"
-          );
+          return invalid(recordView, "Signature mismatch");
         }
       }
 
@@ -243,10 +209,7 @@ public class AuditJournalViewer {
   }
 
   private AuditRecordView createRecordView(
-      Path journalPath,
-      long lineNumber,
-      JsonObject journalObject
-  ) {
+      Path journalPath, long lineNumber, JsonObject journalObject) {
     return AuditRecordView.builder()
         .journalPath(journalPath.toString())
         .journalFileName(journalPath.getFileName().toString())
@@ -282,9 +245,7 @@ public class AuditJournalViewer {
           .filter(Files::isRegularFile)
           .map(this::toJournalFile)
           .filter(journalFile -> journalFile != null)
-          .sorted(Comparator
-              .comparing(JournalFile::localDate)
-              .thenComparingInt(JournalFile::index))
+          .sorted(Comparator.comparing(JournalFile::localDate).thenComparingInt(JournalFile::index))
           .map(JournalFile::path)
           .toList();
     }
@@ -327,16 +288,7 @@ public class AuditJournalViewer {
   }
 
   private record VerificationState(
-      long expectedSequenceNumber,
-      String previousRecordHash,
-      boolean chainAlreadyBroken
-  ) {
-  }
+      long expectedSequenceNumber, String previousRecordHash, boolean chainAlreadyBroken) {}
 
-  private record JournalFile(
-      Path path,
-      LocalDate localDate,
-      int index
-  ) {
-  }
+  private record JournalFile(Path path, LocalDate localDate, int index) {}
 }

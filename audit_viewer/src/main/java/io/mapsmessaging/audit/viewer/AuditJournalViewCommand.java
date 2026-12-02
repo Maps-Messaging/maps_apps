@@ -19,7 +19,7 @@ import java.util.List;
 
 public class AuditJournalViewCommand {
 
-  public static void main(String[] args) throws Exception {
+  static void main(String[] args) throws Exception {
     if (args.length == 0) {
       printUsage();
       return;
@@ -92,8 +92,10 @@ public class AuditJournalViewCommand {
     System.out.println();
     System.out.println("Options:");
     System.out.println("  --public-key <audit-public-key.pem>  Verify Ed25519 signatures");
-    System.out.println("  --full | --verbose                   Print complete records and payload evidence");
-    System.out.println("  --task <task-id>                     Filter records to one task/correlation");
+    System.out.println(
+        "  --full | --verbose                   Print complete records and payload evidence");
+    System.out.println(
+        "  --task <task-id>                     Filter records to one task/correlation");
     System.out.println("  --evidence-summary                   Print task-level evidence summary");
   }
 }

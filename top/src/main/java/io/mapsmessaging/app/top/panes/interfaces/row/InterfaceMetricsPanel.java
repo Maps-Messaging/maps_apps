@@ -33,7 +33,8 @@ public class InterfaceMetricsPanel extends InterfacesStatusUpdate {
   private final Formatter unitFormatter;
   private final Formatter bytesFormatter;
 
-  protected InterfaceMetricsPanel(int row, int col, TextGraphics labelText, TextGraphics valueText) {
+  protected InterfaceMetricsPanel(
+      int row, int col, TextGraphics labelText, TextGraphics valueText) {
     super(row, col, "", labelText, valueText, new StringFormatter(52, false));
     connectionFormatter = new DecimalSizeFormatter(4, true, false);
     unitFormatter = new DecimalSizeFormatter(8, true, false);
@@ -42,13 +43,7 @@ public class InterfaceMetricsPanel extends InterfacesStatusUpdate {
 
   @Override
   public void update(InterfaceStatusDTO statusMessage) {
-    StringBuilder value = new StringBuilder();
-    value.append(connectionFormatter.format(statusMessage.getConnections())).append(" ");
-    value.append(connectionFormatter.format(statusMessage.getErrors())).append(" ");
-    value.append(unitFormatter.format(statusMessage.getTotalMessagesReceived())).append(" ");
-    value.append(unitFormatter.format(statusMessage.getMessagesSent())).append(" ");
-    value.append(bytesFormatter.format(statusMessage.getBytesReceived())).append("  ");
-    value.append(bytesFormatter.format(statusMessage.getBytesSent())).append(" ");
-    panel.update(value.toString());
+    String value = connectionFormatter.format(statusMessage.getConnections()) + " " + connectionFormatter.format(statusMessage.getErrors()) + " " + unitFormatter.format(statusMessage.getTotalMessagesReceived()) + " " + unitFormatter.format(statusMessage.getMessagesSent()) + " " + bytesFormatter.format(statusMessage.getBytesReceived()) + "  " + bytesFormatter.format(statusMessage.getBytesSent()) + " ";
+    panel.update(value);
   }
 }

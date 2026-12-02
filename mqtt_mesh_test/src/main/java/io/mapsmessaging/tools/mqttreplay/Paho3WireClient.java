@@ -16,28 +16,35 @@ final class Paho3WireClient implements MqttWireClient {
   private final MqttAsyncClient client;
   private final String version;
   private final long timeout;
-  private int maxInflight;
   private final boolean publisher;
+  private int maxInflight;
 
-  Paho3WireClient(String version, String url, String id, long timeout,
-                  MqttWireClient.QosReceiver received, Consumer<String> disconnected) throws Exception {
+  Paho3WireClient(
+      String version,
+      String url,
+      String id,
+      long timeout,
+      MqttWireClient.QosReceiver received,
+      Consumer<String> disconnected)
+      throws Exception {
     this.version = version;
     this.timeout = timeout;
     publisher = received == null;
     client = new MqttAsyncClient(url, id, new MemoryPersistence());
     if (received != null) {
-      client.setCallback(new MqttCallback() {
-        public void connectionLost(Throwable cause) {
-          disconnected.accept(cause == null ? "Connection lost" : "Connection lost: " + cause.getMessage());
-        }
+      client.setCallback(
+          new MqttCallback() {
+            public void connectionLost(Throwable cause) {
+              disconnected.accept(
+                  cause == null ? "Connection lost" : "Connection lost: " + cause.getMessage());
+            }
 
-        public void messageArrived(String topic, MqttMessage message) {
-          received.received(topic, message.getPayload(), message.getQos());
-        }
+            public void messageArrived(String topic, MqttMessage message) {
+              received.received(topic, message.getPayload(), message.getQos());
+            }
 
-        public void deliveryComplete(IMqttDeliveryToken token) {
-        }
-      });
+            public void deliveryComplete(IMqttDeliveryToken token) {}
+          });
     }
   }
 
@@ -51,7 +58,10 @@ final class Paho3WireClient implements MqttWireClient {
 
   public void connect() throws Exception {
     MqttConnectOptions options = new MqttConnectOptions();
-    options.setMqttVersion("3.1".equals(version) ? MqttConnectOptions.MQTT_VERSION_3_1 : MqttConnectOptions.MQTT_VERSION_3_1_1);
+    options.setMqttVersion(
+        "3.1".equals(version)
+            ? MqttConnectOptions.MQTT_VERSION_3_1
+            : MqttConnectOptions.MQTT_VERSION_3_1_1);
     options.setCleanSession(true);
     options.setAutomaticReconnect(false);
     if (publisher) {
@@ -72,15 +82,21 @@ final class Paho3WireClient implements MqttWireClient {
 
   public CompletableFuture<Void> publishAsync(ReplayEvent event) throws Exception {
     CompletableFuture<Void> result = new CompletableFuture<>();
-    client.publish(event.topic(), event.payload(), event.qos(), event.retain(), null, new IMqttActionListener() {
-      public void onSuccess(IMqttToken token) {
-        result.complete(null);
-      }
+    client.publish(
+        event.topic(),
+        event.payload(),
+        event.qos(),
+        event.retain(),
+        null,
+        new IMqttActionListener() {
+          public void onSuccess(IMqttToken token) {
+            result.complete(null);
+          }
 
-      public void onFailure(IMqttToken token, Throwable failure) {
-        result.completeExceptionally(failure);
-      }
-    });
+          public void onFailure(IMqttToken token, Throwable failure) {
+            result.completeExceptionally(failure);
+          }
+        });
     return result;
   }
 
@@ -101,12 +117,23 @@ final class Paho3WireClient implements MqttWireClient {
   public String publicationDiagnostics() {
     try {
       IMqttDeliveryToken[] tokens = client.getPendingDeliveryTokens();
-      String ids = java.util.Arrays.stream(tokens)
-          .map(token -> token.getMessageId() + ":" + token.isComplete())
-          .collect(java.util.stream.Collectors.joining(","));
-      return "client=" + client.getClientId() + ", connected=" + client.isConnected()
-          + ", pending=" + tokens.length + ", inFlight=" + client.getInFlightMessageCount()
-          +  ", maxInflight=" + maxInflight +  ", tokens(id:complete)=[" + ids + "]";
+      String ids =
+          java.util.Arrays.stream(tokens)
+              .map(token -> token.getMessageId() + ":" + token.isComplete())
+              .collect(java.util.stream.Collectors.joining(","));
+      return "client="
+          + client.getClientId()
+          + ", connected="
+          + client.isConnected()
+          + ", pending="
+          + tokens.length
+          + ", inFlight="
+          + client.getInFlightMessageCount()
+          + ", maxInflight="
+          + maxInflight
+          + ", tokens(id:complete)=["
+          + ids
+          + "]";
     } catch (RuntimeException failure) {
       return "diagnostics unavailable: " + failure;
     }

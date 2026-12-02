@@ -7,10 +7,6 @@ import io.mapsmessaging.tools.mavlink.replay.ReplayTimeline;
 import io.mapsmessaging.tools.mavlink.replay.TimedReplayFrame;
 import io.mapsmessaging.tools.udphelpers.capture.UdpPacketRecordWriter;
 import io.mapsmessaging.tools.udphelpers.common.UdpPacketRecord;
-import picocli.CommandLine;
-import picocli.CommandLine.Command;
-import picocli.CommandLine.Option;
-
 import java.io.OutputStream;
 import java.net.InetAddress;
 import java.nio.file.Files;
@@ -22,6 +18,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import picocli.CommandLine;
+import picocli.CommandLine.Command;
+import picocli.CommandLine.Option;
 
 @Command(
     name = "maps-mavlink-convert",
@@ -31,7 +30,7 @@ import java.util.concurrent.Callable;
 public class MavlinkConvertMain implements Callable<Integer> {
 
   @Option(names = {"-i", "--input"}, required = true, arity = "1..*", paramLabel = "FILE")
-  private List<Path> inputPaths = new ArrayList<>();
+  private final List<Path> inputPaths = new ArrayList<>();
 
   @Option(names = {"-o", "--output"}, required = true, paramLabel = "FILE")
   private Path outputPath;
@@ -58,15 +57,15 @@ public class MavlinkConvertMain implements Callable<Integer> {
   private boolean flushEachPacket;
 
   @Option(names = "--system-id", split = ",", paramLabel = "ID")
-  private Set<Integer> systemIds = new LinkedHashSet<>();
+  private final Set<Integer> systemIds = new LinkedHashSet<>();
 
   @Option(names = "--component-id", split = ",", paramLabel = "ID")
-  private Set<Integer> componentIds = new LinkedHashSet<>();
+  private final Set<Integer> componentIds = new LinkedHashSet<>();
 
   @Option(names = "--message-id", split = ",", paramLabel = "ID")
-  private Set<Integer> messageIds = new LinkedHashSet<>();
+  private final Set<Integer> messageIds = new LinkedHashSet<>();
 
-  public static void main(String[] arguments) {
+  static void main(String[] arguments) {
     System.exit(new CommandLine(new MavlinkConvertMain()).execute(arguments));
   }
 

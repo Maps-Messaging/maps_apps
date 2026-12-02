@@ -19,12 +19,14 @@ public class TlogRecordWriter implements Closeable {
       Files.createDirectories(parentPath);
     }
 
-    this.outputStream = new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(
-        absoluteOutputPath,
-        StandardOpenOption.CREATE,
-        StandardOpenOption.TRUNCATE_EXISTING,
-        StandardOpenOption.WRITE
-    )));
+    this.outputStream =
+        new DataOutputStream(
+            new BufferedOutputStream(
+                Files.newOutputStream(
+                    absoluteOutputPath,
+                    StandardOpenOption.CREATE,
+                    StandardOpenOption.TRUNCATE_EXISTING,
+                    StandardOpenOption.WRITE)));
   }
 
   public void write(TlogRecord tlogRecord) throws IOException {

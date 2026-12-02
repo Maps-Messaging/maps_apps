@@ -23,8 +23,7 @@ public class RollingLogWriter implements LogWriter {
   private String currentHourTag;
 
   public RollingLogWriter(Path outputDir, OutputFormat format, int diskWarnMb) {
-    this(outputDir, format, diskWarnMb, Clock.systemUTC(),
-        () -> outputDir.toFile().getFreeSpace());
+    this(outputDir, format, diskWarnMb, Clock.systemUTC(), () -> outputDir.toFile().getFreeSpace());
   }
 
   RollingLogWriter(
@@ -91,8 +90,14 @@ public class RollingLogWriter implements LogWriter {
     if (freeBytes < diskWarnBytes) {
       long freeMb = freeBytes / (1024 * 1024);
       long thresholdMb = diskWarnBytes / (1024 * 1024);
-      System.err.println("MAPS Logger WARNING: low disk space on " + outputDir
-          + " — " + freeMb + " MB free (threshold " + thresholdMb + " MB)");
+      System.err.println(
+          "MAPS Logger WARNING: low disk space on "
+              + outputDir
+              + " — "
+              + freeMb
+              + " MB free (threshold "
+              + thresholdMb
+              + " MB)");
     }
   }
 }

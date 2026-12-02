@@ -4,8 +4,7 @@ import java.nio.file.Path;
 
 public class LogWriterFactory {
 
-  private LogWriterFactory() {
-  }
+  private LogWriterFactory() {}
 
   public static LogWriter create(MapsValueLoggerArguments arguments) {
     if (arguments.getOutputDir() != null) {

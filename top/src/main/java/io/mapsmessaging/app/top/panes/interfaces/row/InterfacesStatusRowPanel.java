@@ -22,7 +22,6 @@ package io.mapsmessaging.app.top.panes.interfaces.row;
 import com.googlecode.lanterna.graphics.TextGraphics;
 import io.mapsmessaging.app.top.panes.interfaces.InterfacesStatusUpdate;
 import io.mapsmessaging.dto.rest.interfaces.InterfaceStatusDTO;
-
 import java.util.ArrayList;
 import java.util.List;
 

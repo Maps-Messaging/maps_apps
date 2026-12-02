@@ -39,8 +39,7 @@ public class LegacyDatReplaySource implements ReplaySource {
             "legacy-dat",
             Math.multiplyExact(Math.max(0, delayMilliseconds), 1_000_000L),
             -1,
-            packetData
-        );
+            packetData);
       } catch (ArithmeticException | IllegalArgumentException exception) {
         throw new IOException("Invalid legacy capture record at line " + lineNumber, exception);
       }

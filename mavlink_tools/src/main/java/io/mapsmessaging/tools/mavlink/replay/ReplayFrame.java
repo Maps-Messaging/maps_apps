@@ -5,6 +5,4 @@ public record ReplayFrame(
     String sourceFormat,
     long delayNanos,
     long sourceTimestampNanos,
-    byte[] packetData
-) {
-}
+    byte[] packetData) {}

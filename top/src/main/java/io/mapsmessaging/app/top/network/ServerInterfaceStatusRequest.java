@@ -21,7 +21,6 @@ package io.mapsmessaging.app.top.network;
 
 import com.google.gson.JsonElement;
 import io.mapsmessaging.rest.responses.InterfaceStatusResponse;
-
 import java.io.IOException;
 
 public class ServerInterfaceStatusRequest extends RestApiConnection {
@@ -34,6 +33,7 @@ public class ServerInterfaceStatusRequest extends RestApiConnection {
   public Object getData() throws IOException {
     return super.getData();
   }
+
   @Override
   public Object parse(JsonElement jsonElement) {
     return gson.fromJson(jsonElement, InterfaceStatusResponse.class);

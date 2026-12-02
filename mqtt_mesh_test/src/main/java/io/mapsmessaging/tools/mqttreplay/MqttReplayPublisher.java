@@ -79,6 +79,10 @@ public final class MqttReplayPublisher implements AutoCloseable {
     }
   }
 
+  private static void closeClient(MqttWireClient client) throws Exception {
+    client.close();
+  }
+
   void publish(ReplayEvent event) throws Exception {
     if (pool != null) {
       pool.publish(event);
@@ -153,10 +157,6 @@ public final class MqttReplayPublisher implements AutoCloseable {
         System.err.println("Unable to close idle MQTT publishing session: " + exception.getMessage());
       }
     }
-  }
-
-  private static void closeClient(MqttWireClient client) throws Exception {
-    client.close();
   }
 
   @Override

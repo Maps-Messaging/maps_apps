@@ -56,6 +56,14 @@ final class AsyncLogProcessor {
     this.failureSignalled = new AtomicBoolean(false);
   }
 
+  private static ThreadFactory namedThreadFactory(String name) {
+    return runnable -> {
+      Thread thread = new Thread(runnable, name);
+      thread.setDaemon(false);
+      return thread;
+    };
+  }
+
   void start() {
     if (running.compareAndSet(false, true)) {
       writerExecutor.submit(this::runWriter);
@@ -125,17 +133,5 @@ final class AsyncLogProcessor {
     }
   }
 
-  private static ThreadFactory namedThreadFactory(String name) {
-    return runnable -> {
-      Thread thread = new Thread(runnable, name);
-      thread.setDaemon(false);
-      return thread;
-    };
-  }
-
-  private record QueuedMessage(
-      String topic,
-      byte[] payload,
-      Runnable acknowledgement) {
-  }
+  private record QueuedMessage(String topic, byte[] payload, Runnable acknowledgement) {}
 }

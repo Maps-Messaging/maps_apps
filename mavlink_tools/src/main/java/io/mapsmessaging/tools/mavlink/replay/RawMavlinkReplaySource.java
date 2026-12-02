@@ -25,7 +25,8 @@ public class RawMavlinkReplaySource implements ReplaySource {
     if (packetData == null) {
       return null;
     }
-    return new ReplayFrame(++packetNumber, "raw", packetNumber == 1 ? 0 : delayNanos, -1, packetData);
+    return new ReplayFrame(
+        ++packetNumber, "raw", packetNumber == 1 ? 0 : delayNanos, -1, packetData);
   }
 
   @Override

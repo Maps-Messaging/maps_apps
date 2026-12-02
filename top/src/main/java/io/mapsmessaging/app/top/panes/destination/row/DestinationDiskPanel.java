@@ -35,12 +35,9 @@ public class DestinationDiskPanel extends DestinationStatusUpdate {
   }
 
   @Override
-  public void update( DestinationDTO statusMessage) {
-    StringBuilder value = new StringBuilder();
-    value.append(formatNanoseconds(statusMessage.getReadTimeAveNs())).append(" ");
-    value.append(formatNanoseconds(statusMessage.getWriteTimeAveNs())).append(" ");
-    value.append(formatNanoseconds(statusMessage.getDeleteTimeAveNs()));
-    panel.update(value.toString());
+  public void update(DestinationDTO statusMessage) {
+    String value = formatNanoseconds(statusMessage.getReadTimeAveNs()) + " " + formatNanoseconds(statusMessage.getWriteTimeAveNs()) + " " + formatNanoseconds(statusMessage.getDeleteTimeAveNs());
+    panel.update(value);
   }
 
   public String formatNanoseconds(long nanoseconds) {

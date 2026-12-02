@@ -19,26 +19,48 @@ final class MqttObservationClient implements AutoCloseable {
     this(name, url, engine, "3.1.1", false, null);
   }
 
-  MqttObservationClient(String name, String url, ReplayValidationEngine engine, String version) throws Exception {
+  MqttObservationClient(String name, String url, ReplayValidationEngine engine, String version)
+      throws Exception {
     this(name, url, engine, version, false, null);
   }
 
-  MqttObservationClient(String name, String url, ReplayValidationEngine engine, String version, boolean mixed,
-                        java.util.function.Consumer<ReceivedQosEvent> qosObserver) throws Exception {
+  MqttObservationClient(
+      String name,
+      String url,
+      ReplayValidationEngine engine,
+      String version,
+      boolean mixed,
+      java.util.function.Consumer<ReceivedQosEvent> qosObserver)
+      throws Exception {
     this(name, url, engine, version, mixed, qosObserver, ReplayOptions.DEFAULT_TOPIC_ALIAS_MAXIMUM);
   }
 
-  MqttObservationClient(String name, String url, ReplayValidationEngine engine, String version, boolean mixed,
-                        java.util.function.Consumer<ReceivedQosEvent> qosObserver, int topicAliasMaximum) throws Exception {
+  MqttObservationClient(
+      String name,
+      String url,
+      ReplayValidationEngine engine,
+      String version,
+      boolean mixed,
+      java.util.function.Consumer<ReceivedQosEvent> qosObserver,
+      int topicAliasMaximum)
+      throws Exception {
     subscriptionQos = mixed ? 2 : 1;
     this.name = name;
     this.version = version;
-    client = MqttWireClient.createWithQos(version, url, "maps-mqtt-mesh-observer-" + UUID.randomUUID(), OPERATION_TIMEOUT_MS,
-        (topic, payload, qos) -> {
-          lastReceived.set(System.nanoTime());
-          engine.received(name, topic, payload);
-          if (qosObserver != null) qosObserver.accept(new ReceivedQosEvent(name, topic, payload, qos));
-        }, this::recordFailure, topicAliasMaximum);
+    client =
+        MqttWireClient.createWithQos(
+            version,
+            url,
+            "maps-mqtt-mesh-observer-" + UUID.randomUUID(),
+            OPERATION_TIMEOUT_MS,
+            (topic, payload, qos) -> {
+              lastReceived.set(System.nanoTime());
+              engine.received(name, topic, payload);
+              if (qosObserver != null)
+                qosObserver.accept(new ReceivedQosEvent(name, topic, payload, qos));
+            },
+            this::recordFailure,
+            topicAliasMaximum);
   }
 
   private void recordFailure(String message) {
@@ -60,8 +82,6 @@ final class MqttObservationClient implements AutoCloseable {
     }
   }
 
-  record ReceivedQosEvent(String observer, String topic, byte[] payload, int qos) {}
-
   boolean connected() {
     return client.isConnected();
   }
@@ -69,6 +89,8 @@ final class MqttObservationClient implements AutoCloseable {
   long lastReceived() {
     return lastReceived.get();
   }
+
+  record ReceivedQosEvent(String observer, String topic, byte[] payload, int qos) {}
 
   String failure() {
     return failure.get();

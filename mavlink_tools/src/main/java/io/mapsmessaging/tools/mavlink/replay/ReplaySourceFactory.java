@@ -11,8 +11,10 @@ public class ReplaySourceFactory {
 
   private static final byte[] MUDP_MAGIC = "MUDP".getBytes(StandardCharsets.US_ASCII);
 
-  public ReplaySource create(Path captureFile, ReplayFormat replayFormat, long rawDelayNanos) throws IOException {
-    ReplayFormat resolvedFormat = replayFormat == ReplayFormat.AUTO ? detect(captureFile) : replayFormat;
+  public ReplaySource create(Path captureFile, ReplayFormat replayFormat, long rawDelayNanos)
+      throws IOException {
+    ReplayFormat resolvedFormat =
+        replayFormat == ReplayFormat.AUTO ? detect(captureFile) : replayFormat;
     return switch (resolvedFormat) {
       case TLOG -> new TlogReplaySource(captureFile);
       case MUDP -> new MudpReplaySource(captureFile);

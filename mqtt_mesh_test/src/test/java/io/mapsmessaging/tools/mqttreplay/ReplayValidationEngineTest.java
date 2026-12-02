@@ -113,36 +113,45 @@ class ReplayValidationEngineTest {
     int iterations = 100000;
     byte[] payload = data("repeat");
     engine.received("s1", "/a", payload);
-    try (java.util.concurrent.ExecutorService executor = java.util.concurrent.Executors.newFixedThreadPool(4)) {
+    try (java.util.concurrent.ExecutorService executor =
+        java.util.concurrent.Executors.newFixedThreadPool(4)) {
       java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
-      java.util.concurrent.Future<?> p1 = executor.submit(() -> {
-        start.await();
-        for (int i = 0; i < iterations; i++) {
-          engine.published("/a", payload);
-        }
-        return null;
-      });
-      java.util.concurrent.Future<?> p2 = executor.submit(() -> {
-        start.await();
-        for (int i = 0; i < iterations; i++) {
-          engine.published("/a", payload);
-        }
-        return null;
-      });
-      java.util.concurrent.Future<?> s1 = executor.submit(() -> {
-        start.await();
-        for (int i = 0; i < iterations; i++) {
-          engine.received("s1", "/a", payload);
-        }
-        return null;
-      });
-      java.util.concurrent.Future<?> s2 = executor.submit(() -> {
-        start.await();
-        for (int i = 0; i < iterations - 4; i++) {
-          engine.received("s1", "/a", payload);
-        }
-        return null;
-      });
+      java.util.concurrent.Future<?> p1 =
+          executor.submit(
+              () -> {
+                start.await();
+                for (int i = 0; i < iterations; i++) {
+                  engine.published("/a", payload);
+                }
+                return null;
+              });
+      java.util.concurrent.Future<?> p2 =
+          executor.submit(
+              () -> {
+                start.await();
+                for (int i = 0; i < iterations; i++) {
+                  engine.published("/a", payload);
+                }
+                return null;
+              });
+      java.util.concurrent.Future<?> s1 =
+          executor.submit(
+              () -> {
+                start.await();
+                for (int i = 0; i < iterations; i++) {
+                  engine.received("s1", "/a", payload);
+                }
+                return null;
+              });
+      java.util.concurrent.Future<?> s2 =
+          executor.submit(
+              () -> {
+                start.await();
+                for (int i = 0; i < iterations - 4; i++) {
+                  engine.received("s1", "/a", payload);
+                }
+                return null;
+              });
       start.countDown();
       p1.get();
       p2.get();
@@ -182,7 +191,8 @@ class ReplayValidationEngineTest {
   @Test
   void recordsObserverErrors() {
     ReplayValidationEngine engine = new ReplayValidationEngine(List.of("s1"));
-    ValidationReport.ObserverResult result = engine.snapshot(Map.of("s1", "Connection lost")).observers().get(0);
+    ValidationReport.ObserverResult result =
+        engine.snapshot(Map.of("s1", "Connection lost")).observers().get(0);
     assertEquals("Connection lost", result.error());
     assertFalse(result.successful());
   }

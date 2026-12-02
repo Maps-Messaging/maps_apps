@@ -29,10 +29,15 @@ public abstract class ServerStatsUpdate {
 
   protected final Panel panel;
 
-  protected ServerStatsUpdate(int row, int col, String label, TextGraphics labelText, TextGraphics valueText, Formatter formatter) {
+  protected ServerStatsUpdate(
+      int row,
+      int col,
+      String label,
+      TextGraphics labelText,
+      TextGraphics valueText,
+      Formatter formatter) {
     panel = new StringPanel(row, col, label, labelText, valueText, formatter);
   }
 
   public abstract void update(ServerStatisticsDTO statusMessage);
-
 }

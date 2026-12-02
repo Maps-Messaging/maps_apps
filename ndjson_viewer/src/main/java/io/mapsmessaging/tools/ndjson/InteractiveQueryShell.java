@@ -65,6 +65,7 @@ final class InteractiveQueryShell {
     output.println(".mavlink-topics  list MAVLink topics");
     output.println(".schema          describe maps_log");
     output.println(".quit             exit");
-    output.println("Any other line is executed as DuckDB SQL. Available relations: maps_log, mavlink_log.");
+    output.println(
+        "Any other line is executed as DuckDB SQL. Available relations: maps_log, mavlink_log.");
   }
 }

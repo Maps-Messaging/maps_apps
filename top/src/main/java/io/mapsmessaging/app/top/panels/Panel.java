@@ -29,7 +29,8 @@ public abstract class Panel {
   private final int column;
   private final String label;
 
-  protected Panel(int row, int column, String label, TextGraphics labelText, TextGraphics valueText) {
+  protected Panel(
+      int row, int column, String label, TextGraphics labelText, TextGraphics valueText) {
     this.row = row;
     this.column = column;
     this.labelText = labelText;
@@ -43,5 +44,4 @@ public abstract class Panel {
     labelText.putString(row, column, label);
     valueText.putString(row + label.length(), column, value);
   }
-
 }

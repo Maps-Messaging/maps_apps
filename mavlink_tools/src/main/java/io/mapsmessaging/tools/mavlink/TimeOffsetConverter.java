@@ -1,15 +1,9 @@
 package io.mapsmessaging.tools.mavlink;
 
+import java.time.Duration;
 import picocli.CommandLine.ITypeConverter;
 
-import java.time.Duration;
-
 public class TimeOffsetConverter implements ITypeConverter<Duration> {
-
-  @Override
-  public Duration convert(String value) {
-    return parse(value);
-  }
 
   public static Duration parse(String value) {
     if (value == null || value.isBlank()) {
@@ -67,5 +61,10 @@ public class TimeOffsetConverter implements ITypeConverter<Duration> {
     if (value > 59) {
       throw new IllegalArgumentException("Invalid offset: " + originalValue);
     }
+  }
+
+  @Override
+  public Duration convert(String value) {
+    return parse(value);
   }
 }

@@ -4,7 +4,8 @@ import io.mapsmessaging.tools.mavlink.replay.MavlinkPacketInfo;
 
 import java.util.Set;
 
-public record MavlinkFilter(Set<Integer> systemIds, Set<Integer> componentIds, Set<Integer> messageIds) {
+public record MavlinkFilter(
+    Set<Integer> systemIds, Set<Integer> componentIds, Set<Integer> messageIds) {
 
   public MavlinkFilter {
     systemIds = Set.copyOf(systemIds);

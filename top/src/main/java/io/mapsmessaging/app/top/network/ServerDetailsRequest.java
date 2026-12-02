@@ -30,7 +30,8 @@ public class ServerDetailsRequest extends RestApiConnection {
 
   @Override
   public Object parse(JsonElement jsonElement) {
-    ServerStatisticsResponse statisticsResponse = gson.fromJson(jsonElement, ServerStatisticsResponse.class);
+    ServerStatisticsResponse statisticsResponse =
+        gson.fromJson(jsonElement, ServerStatisticsResponse.class);
     return statisticsResponse.getData();
   }
 }

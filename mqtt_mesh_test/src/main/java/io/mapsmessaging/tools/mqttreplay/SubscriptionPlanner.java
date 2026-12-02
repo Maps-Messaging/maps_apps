@@ -10,57 +10,23 @@ import org.eclipse.paho.client.mqttv3.MqttTopic;
 
 /** Deterministic disjoint prefix partition of the recorded topic space. */
 final class SubscriptionPlanner {
-  record Filter(String value, long events, List<String> topics) {
-  }
-
-  record Assignment(List<Filter> filters, long events) {
-    List<String> values() {
-      return filters.stream().map(Filter::value).toList();
-    }
-
-    int topicCount() {
-      return filters.stream().mapToInt(filter -> filter.topics().size()).sum();
-    }
-  }
-
-  static final class Node {
-    final String path;
-    long direct;
-    long aggregate;
-    final Map<String, Node> children = new TreeMap<>();
-
-    Node(String path) {
-      this.path = path;
-    }
-
-    List<String> topics() {
-      List<String> topics = new ArrayList<>();
-      if (direct > 0) {
-        topics.add(path);
-      }
-      for (Node child : children.values()) {
-        topics.addAll(child.topics());
-      }
-      return topics;
-    }
-  }
-
   static Node hierarchy(Map<String, Long> counts) {
     Node root = new Node(null);
-    counts.forEach((topic, count) -> {
-      MqttTopic.validate(topic, false);
-      if (count <= 0) {
-        throw new IllegalArgumentException("Invalid topic count: " + topic);
-      }
-      Node node = root;
-      node.aggregate += count;
-      for (String level : topic.split("/", -1)) {
-        String path = node.path == null ? level : node.path + "/" + level;
-        node = node.children.computeIfAbsent(level, ignored -> new Node(path));
-        node.aggregate += count;
-      }
-      node.direct += count;
-    });
+    counts.forEach(
+        (topic, count) -> {
+          MqttTopic.validate(topic, false);
+          if (count <= 0) {
+            throw new IllegalArgumentException("Invalid topic count: " + topic);
+          }
+          Node node = root;
+          node.aggregate += count;
+          for (String level : topic.split("/", -1)) {
+            String path = node.path == null ? level : node.path + "/" + level;
+            node = node.children.computeIfAbsent(level, ignored -> new Node(path));
+            node.aggregate += count;
+          }
+          node.direct += count;
+        });
     return root;
   }
 
@@ -94,12 +60,15 @@ final class SubscriptionPlanner {
     if (!allowed.equals("#")) {
       for (String topic : counts.keySet()) {
         if (!matches(allowed, topic)) {
-          throw new IllegalArgumentException("Observation filter does not cover recorded topic: " + topic);
+          throw new IllegalArgumentException(
+              "Observation filter does not cover recorded topic: " + topic);
         }
       }
     }
     List<Filter> candidates = new ArrayList<>();
-    if (sessions == 1 && (!allowed.equals("#") || counts.keySet().stream().noneMatch(topic -> topic.startsWith("$")))) {
+    if (sessions == 1
+        && (!allowed.equals("#")
+            || counts.keySet().stream().noneMatch(topic -> topic.startsWith("$")))) {
       candidates.add(new Filter(allowed, root.aggregate, root.topics()));
     } else {
       double target = (double) root.aggregate / sessions;
@@ -107,7 +76,8 @@ final class SubscriptionPlanner {
         split(node, target, allowed, candidates);
       }
     }
-    candidates.sort(Comparator.comparingLong(Filter::events).reversed().thenComparing(Filter::value));
+    candidates.sort(
+        Comparator.comparingLong(Filter::events).reversed().thenComparing(Filter::value));
     List<List<Filter>> allocations = new ArrayList<>();
     long[] loads = new long[sessions];
     for (int i = 0; i < sessions; i++) {
@@ -149,8 +119,11 @@ final class SubscriptionPlanner {
   private static void split(Node node, double target, String allowed, List<Filter> result) {
     String wildcard = node.path + "/#";
     // Avoid widening explicit filters. A leading empty level is represented by /#.
-    boolean canGroup = allowed.equals("#") || allowed.equals(wildcard)
-        || (allowed.endsWith("/#") && wildcard.startsWith(allowed.substring(0, allowed.length() - 1)));
+    boolean canGroup =
+        allowed.equals("#")
+            || allowed.equals(wildcard)
+            || (allowed.endsWith("/#")
+                && wildcard.startsWith(allowed.substring(0, allowed.length() - 1)));
     if (!node.children.isEmpty() && node.aggregate <= target && canGroup) {
       result.add(new Filter(wildcard, node.aggregate, node.topics()));
       return;
@@ -160,6 +133,40 @@ final class SubscriptionPlanner {
     }
     for (Node child : node.children.values()) {
       split(child, target, allowed, result);
+    }
+  }
+
+  record Filter(String value, long events, List<String> topics) {}
+
+  record Assignment(List<Filter> filters, long events) {
+    List<String> values() {
+      return filters.stream().map(Filter::value).toList();
+    }
+
+    int topicCount() {
+      return filters.stream().mapToInt(filter -> filter.topics().size()).sum();
+    }
+  }
+
+  static final class Node {
+    final String path;
+    final Map<String, Node> children = new TreeMap<>();
+    long direct;
+    long aggregate;
+
+    Node(String path) {
+      this.path = path;
+    }
+
+    List<String> topics() {
+      List<String> topics = new ArrayList<>();
+      if (direct > 0) {
+        topics.add(path);
+      }
+      for (Node child : children.values()) {
+        topics.addAll(child.topics());
+      }
+      return topics;
     }
   }
 }

@@ -14,8 +14,6 @@ final class ReplayValidationEngine {
   private final LongAdder sent = new LongAdder();
   private RecorderDumpTrigger diagnostic;
 
-  void setDiagnostic(RecorderDumpTrigger diagnostic) { this.diagnostic = diagnostic; }
-
   ReplayValidationEngine(List<String> observerNames) {
     this(observerNames, false);
   }
@@ -28,6 +26,10 @@ final class ReplayValidationEngine {
     }
   }
 
+  void setDiagnostic(RecorderDumpTrigger diagnostic) {
+    this.diagnostic = diagnostic;
+  }
+
   void published(String topic, byte[] payload) {
     published(topic, payload, observers.keySet());
   }
@@ -37,17 +39,23 @@ final class ReplayValidationEngine {
     for (String target : targets) {
       ObserverState observer = observers.get(target);
       if (observer.cumulative != null) {
-        observer.cumulative.computeIfAbsent(key, ignored -> new EventCounter()).published.increment();
+        observer
+            .cumulative
+            .computeIfAbsent(key, ignored -> new EventCounter())
+            .published
+            .increment();
       }
       observer.expected.increment();
-      observer.pending.compute(key, (ignored, count) -> {
-        long previous = count == null ? 0 : count;
-        if (previous < 0) {
-          observer.matched.increment();
-        }
-        long remaining = previous + 1;
-        return remaining == 0 ? null : remaining;
-      });
+      observer.pending.compute(
+          key,
+          (ignored, count) -> {
+            long previous = count == null ? 0 : count;
+            if (previous < 0) {
+              observer.matched.increment();
+            }
+            long remaining = previous + 1;
+            return remaining == 0 ? null : remaining;
+          });
     }
     sent.increment();
   }
@@ -62,14 +70,16 @@ final class ReplayValidationEngine {
     if (observer.cumulative != null) {
       observer.cumulative.computeIfAbsent(key, ignored -> new EventCounter()).received.increment();
     }
-    observer.pending.compute(key, (ignored, count) -> {
-      long previous = count == null ? 0 : count;
-      if (previous > 0) {
-        observer.matched.increment();
-      }
-      long remaining = previous - 1;
-      return remaining == 0 ? null : remaining;
-    });
+    observer.pending.compute(
+        key,
+        (ignored, count) -> {
+          long previous = count == null ? 0 : count;
+          if (previous > 0) {
+            observer.matched.increment();
+          }
+          long remaining = previous - 1;
+          return remaining == 0 ? null : remaining;
+        });
     observer.received.increment();
   }
 
@@ -94,12 +104,25 @@ final class ReplayValidationEngine {
           unexpected -= difference;
         }
         if (samples.size() < MAX_MISMATCH_SAMPLES) {
-          samples.add(new ValidationReport.Mismatch(item.getKey().topic(), item.getKey().payloadHash(),
-              Math.max(0L, difference), Math.max(0L, -difference)));
+          samples.add(
+              new ValidationReport.Mismatch(
+                  item.getKey().topic(),
+                  item.getKey().payloadHash(),
+                  Math.max(0L, difference),
+                  Math.max(0L, -difference)));
         }
       }
-      results.add(new ValidationReport.ObserverResult(name, observer.received.sum(), observer.matched.sum(),
-          missing, 0, unexpected, observerErrors.get(name), mismatchKeys, samples));
+      results.add(
+          new ValidationReport.ObserverResult(
+              name,
+              observer.received.sum(),
+              observer.matched.sum(),
+              missing,
+              0,
+              unexpected,
+              observerErrors.get(name),
+              mismatchKeys,
+              samples));
     }
     return new ValidationReport(sent.sum(), results);
   }
@@ -108,12 +131,14 @@ final class ReplayValidationEngine {
     List<ObserverProgress> result = new ArrayList<>(observers.size());
     for (Map.Entry<String, ObserverState> entry : observers.entrySet()) {
       ObserverState observer = entry.getValue();
-      result.add(new ObserverProgress(entry.getKey(), observer.received.sum(), observer.matched.sum(), observer.expected.sum()));
+      result.add(
+          new ObserverProgress(
+              entry.getKey(),
+              observer.received.sum(),
+              observer.matched.sum(),
+              observer.expected.sum()));
     }
     return result;
-  }
-
-  record ObserverProgress(String name, long received, long matched, long expected) {
   }
 
   int pendingKeyCount(String observerName) {
@@ -159,23 +184,47 @@ final class ReplayValidationEngine {
       for (Map.Entry<MessageKey, Long> item : observer.pending.entrySet()) {
         if (!observer.cumulative.containsKey(item.getKey())) {
           disagreements++;
-          differences.add(new CountDifference(item.getKey().topic(), item.getKey().payloadHash(), 0, 0, item.getValue()));
+          differences.add(
+              new CountDifference(
+                  item.getKey().topic(), item.getKey().payloadHash(), 0, 0, item.getValue()));
         }
       }
-      results.add(new CountVerification(entry.getKey(), published, received, matched, missing, unexpected,
-          observer.cumulative.size(), disagreements, List.copyOf(differences)));
+      results.add(
+          new CountVerification(
+              entry.getKey(),
+              published,
+              received,
+              matched,
+              missing,
+              unexpected,
+              observer.cumulative.size(),
+              disagreements,
+              List.copyOf(differences)));
     }
     return List.copyOf(results);
   }
 
-  record CountDifference(String topic, String payloadHash, long published, long received, long pending) {
-  }
+  record ObserverProgress(String name, long received, long matched, long expected) {}
 
-  record CountVerification(String name, long published, long received, long matched, long missing, long unexpected,
-                           long keys, long disagreements, List<CountDifference> differences) {
+  record CountDifference(
+      String topic, String payloadHash, long published, long received, long pending) {}
+
+  record CountVerification(
+      String name,
+      long published,
+      long received,
+      long matched,
+      long missing,
+      long unexpected,
+      long keys,
+      long disagreements,
+      List<CountDifference> differences) {
     boolean agrees(ValidationReport.ObserverResult result) {
-      return disagreements == 0 && received == result.received() && matched == result.matched()
-          && missing == result.missing() && unexpected == result.unexpected();
+      return disagreements == 0
+          && received == result.received()
+          && matched == result.matched()
+          && missing == result.missing()
+          && unexpected == result.unexpected();
     }
   }
 
@@ -186,14 +235,12 @@ final class ReplayValidationEngine {
 
   private static final class ObserverState {
     private final ConcurrentHashMap<MessageKey, EventCounter> cumulative;
-
-    private ObserverState(boolean verifyCounts) {
-      cumulative = verifyCounts ? new ConcurrentHashMap<>() : null;
-    }
-
     private final ConcurrentHashMap<MessageKey, Long> pending = new ConcurrentHashMap<>();
     private final LongAdder expected = new LongAdder();
     private final LongAdder received = new LongAdder();
     private final LongAdder matched = new LongAdder();
+    private ObserverState(boolean verifyCounts) {
+      cumulative = verifyCounts ? new ConcurrentHashMap<>() : null;
+    }
   }
 }

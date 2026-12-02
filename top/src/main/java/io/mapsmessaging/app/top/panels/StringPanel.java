@@ -28,7 +28,13 @@ import org.jetbrains.annotations.NotNull;
 public class StringPanel extends Panel {
   private final Formatter formatter;
 
-  public StringPanel(int row, int column, String label, @NotNull TextGraphics labelText, @NotNull TextGraphics valueText, @NotNull Formatter formatter) {
+  public StringPanel(
+      int row,
+      int column,
+      String label,
+      @NotNull TextGraphics labelText,
+      @NotNull TextGraphics valueText,
+      @NotNull Formatter formatter) {
     super(row, column, label, labelText, valueText);
     this.formatter = formatter;
   }

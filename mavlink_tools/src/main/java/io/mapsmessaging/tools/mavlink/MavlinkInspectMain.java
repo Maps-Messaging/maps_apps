@@ -21,38 +21,49 @@ import java.util.concurrent.TimeUnit;
 @Command(
     name = "maps-mavlink-inspect",
     mixinStandardHelpOptions = true,
-    description = "Inspect MAVLink packet headers in capture files"
-)
+    description = "Inspect MAVLink packet headers in capture files")
 public class MavlinkInspectMain implements Callable<Integer> {
 
-  @Option(names = {"-i", "--input"}, required = true, arity = "1..*", paramLabel = "FILE")
-  private List<Path> inputPaths = new ArrayList<>();
+  @Option(
+      names = {"-i", "--input"},
+      required = true,
+      arity = "1..*",
+      paramLabel = "FILE")
+  private final List<Path> inputPaths = new ArrayList<>();
 
   @Option(names = "--format", defaultValue = "auto", converter = ReplayFormatConverter.class)
   private ReplayFormat replayFormat;
 
-  @Option(names = "--start-offset", defaultValue = "0", converter = TimeOffsetConverter.class, paramLabel = "OFFSET")
+  @Option(
+      names = "--start-offset",
+      defaultValue = "0",
+      converter = TimeOffsetConverter.class,
+      paramLabel = "OFFSET")
   private Duration startOffset;
 
   @Option(names = "--end-offset", converter = TimeOffsetConverter.class, paramLabel = "OFFSET")
   private Duration endOffset;
 
-  @Option(names = "--raw-delay", defaultValue = "0ms", converter = TimeOffsetConverter.class, paramLabel = "OFFSET")
+  @Option(
+      names = "--raw-delay",
+      defaultValue = "0ms",
+      converter = TimeOffsetConverter.class,
+      paramLabel = "OFFSET")
   private Duration rawDelay;
 
   @Option(names = "--system-id", split = ",", paramLabel = "ID")
-  private Set<Integer> systemIds = new LinkedHashSet<>();
+  private final Set<Integer> systemIds = new LinkedHashSet<>();
 
   @Option(names = "--component-id", split = ",", paramLabel = "ID")
-  private Set<Integer> componentIds = new LinkedHashSet<>();
+  private final Set<Integer> componentIds = new LinkedHashSet<>();
 
   @Option(names = "--message-id", split = ",", paramLabel = "ID")
-  private Set<Integer> messageIds = new LinkedHashSet<>();
+  private final Set<Integer> messageIds = new LinkedHashSet<>();
 
   @Option(names = "--limit", defaultValue = "0", paramLabel = "COUNT")
   private long limit;
 
-  public static void main(String[] arguments) {
+  static void main(String[] arguments) {
     System.exit(new CommandLine(new MavlinkInspectMain()).execute(arguments));
   }
 
@@ -67,7 +78,8 @@ public class MavlinkInspectMain implements Callable<Integer> {
     MavlinkFilter mavlinkFilter = new MavlinkFilter(systemIds, componentIds, messageIds);
     MavlinkPacketReader mavlinkPacketReader = new MavlinkPacketReader();
 
-    try (ReplayTimeline replayTimeline = new ReplayTimeline(inputPaths, replayFormat, rawDelay.toNanos())) {
+    try (ReplayTimeline replayTimeline =
+        new ReplayTimeline(inputPaths, replayFormat, rawDelay.toNanos())) {
       TimedReplayFrame timedReplayFrame;
       while ((timedReplayFrame = replayTimeline.nextFrame()) != null) {
         long timelineNanos = timedReplayFrame.timelineNanos();
@@ -79,7 +91,8 @@ public class MavlinkInspectMain implements Callable<Integer> {
         }
 
         scanned++;
-        MavlinkPacketInfo packetInfo = mavlinkPacketReader.inspect(timedReplayFrame.replayFrame().packetData());
+        MavlinkPacketInfo packetInfo =
+            mavlinkPacketReader.inspect(timedReplayFrame.replayFrame().packetData());
         if (!mavlinkFilter.matches(packetInfo)) {
           continue;
         }
@@ -99,8 +112,7 @@ public class MavlinkInspectMain implements Callable<Integer> {
             packetInfo.sequence(),
             packetInfo.signedPacket(),
             packetInfo.packetLength(),
-            packetInfo.crc()
-        );
+            packetInfo.crc());
 
         if (limit > 0 && matched >= limit) {
           break;
@@ -117,7 +129,8 @@ public class MavlinkInspectMain implements Callable<Integer> {
       throw new CommandLine.ParameterException(new CommandLine(this), "Limit must not be negative");
     }
     if (endOffset != null && endOffset.compareTo(startOffset) < 0) {
-      throw new CommandLine.ParameterException(new CommandLine(this), "End offset must not be before start offset");
+      throw new CommandLine.ParameterException(
+          new CommandLine(this), "End offset must not be before start offset");
     }
   }
 }

@@ -23,17 +23,17 @@ import java.io.IOException;
 
 public class ServerTop {
 
-  public static void main(String[] args) throws IOException {
+  static void main(String[] args) throws IOException {
     String url = "http://localhost:8080";
     String username = null;
     String password = null;
-    if(args.length > 0){
+    if (args.length > 0) {
       url = args[0];
     }
-    if(args.length > 1){
+    if (args.length > 1) {
       username = args[1];
     }
-    if(args.length > 2){
+    if (args.length > 2) {
       password = args[2];
     }
     new TerminalTop(url, username, password);

@@ -29,9 +29,9 @@ public abstract class PaneUpdate {
 
   public void clear(TextGraphics headerText, int startRow, int endRow) {
     for (int x = startRow; x < endRow; x++) {
-      headerText.putString(0, x, "                                                                                ");
+      headerText.putString(
+          0, x, "                                                                                ");
     }
-
   }
 
   public void enable() {

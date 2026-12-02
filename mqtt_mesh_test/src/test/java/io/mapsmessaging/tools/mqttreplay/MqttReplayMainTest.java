@@ -14,8 +14,10 @@ class MqttReplayMainTest {
 
   @Test
   void decodesLoggerEventAndDefaults() {
-    ReplayEvent event = NdjsonReplayDecoder.decode(
-        "{\"topic\":\"a/b\",\"receivedTimestamp\":\"2026-09-01T01:00:00Z\",\"payload\":{\"value\":42}}", 1);
+    ReplayEvent event =
+        NdjsonReplayDecoder.decode(
+            "{\"topic\":\"a/b\",\"receivedTimestamp\":\"2026-09-01T01:00:00Z\",\"payload\":{\"value\":42}}",
+            1);
     assertEquals("a/b", event.topic());
     assertEquals("{\"value\":42}", new String(event.payload(), StandardCharsets.UTF_8));
     assertEquals(Instant.parse("2026-09-01T01:00:00Z"), event.timestamp());
@@ -24,21 +26,37 @@ class MqttReplayMainTest {
 
   @Test
   void supportsPerTopicOptionAndRejectsInvalidSpeed() {
-    ReplayOptions options = ReplayOptions.parse(
-        new String[]{"--dir", directory.toString(), "--broker", "tcp://localhost:1883",
-            "--speed", "100", "--session-per-topic"});
+    ReplayOptions options =
+        ReplayOptions.parse(
+            new String[] {
+              "--dir",
+              directory.toString(),
+              "--broker",
+              "tcp://localhost:1883",
+              "--speed",
+              "100",
+              "--session-per-topic"
+            });
     assertEquals(100.0, options.speed());
     assertTrue(options.sessionPerTopic());
-    assertThrows(IllegalArgumentException.class, () -> ReplayOptions.parse(
-        new String[]{"--dir", directory.toString(), "--broker", "tcp://localhost:1883", "--speed", "0"}));
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            ReplayOptions.parse(
+                new String[] {
+                  "--dir", directory.toString(), "--broker", "tcp://localhost:1883", "--speed", "0"
+                }));
   }
 
   @Test
   void mergesPlainAndGzipLogsInTimestampOrder() throws Exception {
-    String first = "{\"topic\":\"a\",\"receivedTimestamp\":\"2026-09-01T00:00:00Z\",\"payload\":1}\n";
-    String second = "{\"topic\":\"b\",\"receivedTimestamp\":\"2026-09-01T00:00:01Z\",\"payload\":2}\n";
+    String first =
+        "{\"topic\":\"a\",\"receivedTimestamp\":\"2026-09-01T00:00:00Z\",\"payload\":1}\n";
+    String second =
+        "{\"topic\":\"b\",\"receivedTimestamp\":\"2026-09-01T00:00:01Z\",\"payload\":2}\n";
     Files.writeString(directory.resolve("b.ndjson"), second);
-    try (GZIPOutputStream output = new GZIPOutputStream(Files.newOutputStream(directory.resolve("a.ndjson.gz")))) {
+    try (GZIPOutputStream output =
+        new GZIPOutputStream(Files.newOutputStream(directory.resolve("a.ndjson.gz")))) {
       output.write(first.getBytes(StandardCharsets.UTF_8));
     }
     try (NdjsonReplayReader reader = new NdjsonReplayReader(directory, 1)) {
@@ -53,8 +71,11 @@ class MqttReplayMainTest {
     String a = "{\"topic\":\"a\",\"receivedTimestamp\":\"2026-09-01T00:00:00Z\",\"payload\":1}\n";
     String b = "{\"topic\":\"b\",\"receivedTimestamp\":\"2026-09-01T00:00:01Z\",\"payload\":2}\n";
     Files.writeString(directory.resolve("a.ndjson"), "\n" + a);
-    try (GZIPOutputStream output = new GZIPOutputStream(Files.newOutputStream(directory.resolve("b.ndjson.gz")))) {
-      output.write((b + "{\"topic\":\"missing-timestamp\",\"payload\":3}\n").getBytes(StandardCharsets.UTF_8));
+    try (GZIPOutputStream output =
+        new GZIPOutputStream(Files.newOutputStream(directory.resolve("b.ndjson.gz")))) {
+      output.write(
+          (b + "{\"topic\":\"missing-timestamp\",\"payload\":3}\n")
+              .getBytes(StandardCharsets.UTF_8));
     }
     try (NdjsonReplayReader reader = new NdjsonReplayReader(directory, 1)) {
       assertEquals(3L, reader.totalRecords());
@@ -70,12 +91,19 @@ class MqttReplayMainTest {
   @Test
   void countsManyFilesWithoutChangingMergeOrder() throws Exception {
     for (int i = 11; i >= 0; i--) {
-      String event = "{\"topic\":\"unit/" + i + "\",\"receivedTimestamp\":\"2026-09-01T00:00:"
-          + String.format("%02d", i) + "Z\",\"payload\":" + i + "}\n";
+      String event =
+          "{\"topic\":\"unit/"
+              + i
+              + "\",\"receivedTimestamp\":\"2026-09-01T00:00:"
+              + String.format("%02d", i)
+              + "Z\",\"payload\":"
+              + i
+              + "}\n";
       Path file = directory.resolve(String.format("%02d.ndjson", i));
       if (i % 2 == 0) {
-        try (GZIPOutputStream output = new GZIPOutputStream(Files.newOutputStream(directory.resolve(
-            String.format("%02d.ndjson.gz", i))))) {
+        try (GZIPOutputStream output =
+            new GZIPOutputStream(
+                Files.newOutputStream(directory.resolve(String.format("%02d.ndjson.gz", i))))) {
           output.write(("\n" + event).getBytes(StandardCharsets.UTF_8));
         }
       } else {
@@ -94,13 +122,18 @@ class MqttReplayMainTest {
 
   @Test
   void reportsLargestFullMqttPublishPacketAcrossPlainAndGzipFiles() throws Exception {
-    String small = "{\"topic\":\"small\",\"receivedTimestamp\":\"2026-09-01T00:00:00Z\",\"payload\":\"x\"}\n";
-    String large = "{\"topic\":\"sensor/é\",\"receivedTimestamp\":\"2026-09-01T00:00:01Z\",\"qos\":1,\"payload\":\""
-        + "x".repeat(120) + "\"}\n";
+    String small =
+        "{\"topic\":\"small\",\"receivedTimestamp\":\"2026-09-01T00:00:00Z\",\"payload\":\"x\"}\n";
+    String large =
+        "{\"topic\":\"sensor/é\",\"receivedTimestamp\":\"2026-09-01T00:00:01Z\",\"qos\":1,\"payload\":\""
+            + "x".repeat(120)
+            + "\"}\n";
     Files.writeString(directory.resolve("a.ndjson"), small);
-    try (GZIPOutputStream output = new GZIPOutputStream(Files.newOutputStream(directory.resolve("b.ndjson.gz")))) {
-      output.write(("\n" + large + "{\"topic\":\"bad\",\"payload\":\"" + "z".repeat(300) + "\"}\n")
-          .getBytes(StandardCharsets.UTF_8));
+    try (GZIPOutputStream output =
+        new GZIPOutputStream(Files.newOutputStream(directory.resolve("b.ndjson.gz")))) {
+      output.write(
+          ("\n" + large + "{\"topic\":\"bad\",\"payload\":\"" + "z".repeat(300) + "\"}\n")
+              .getBytes(StandardCharsets.UTF_8));
     }
     try (NdjsonReplayReader reader = new NdjsonReplayReader(directory, null)) {
       NdjsonReplayReader.LargestPacket largest = reader.largestPacket();
@@ -112,10 +145,10 @@ class MqttReplayMainTest {
       assertEquals("b.ndjson.gz", largest.path().getFileName().toString());
       assertEquals(2L, largest.lineNumber());
       assertEquals(3L, reader.totalRecords());
-      assertArrayEquals(new long[]{1, 1, 0}, reader.qosCounts());
+      assertArrayEquals(new long[] {1, 1, 0}, reader.qosCounts());
     }
     try (NdjsonReplayReader reader = new NdjsonReplayReader(directory, 0)) {
-      assertArrayEquals(new long[]{2, 0, 0}, reader.qosCounts());
+      assertArrayEquals(new long[] {2, 0, 0}, reader.qosCounts());
       assertEquals(0, reader.largestPacket().qos());
       assertEquals(0, reader.next().qos());
       assertEquals(0, reader.next().qos());
@@ -134,9 +167,12 @@ class MqttReplayMainTest {
   @Test
   void skipsMalformedRecordsAndContinuesWithLaterEvents() throws Exception {
     String malformed = "{\"topic\":\"bad\",\"payload\":1}\n";
-    String first = "{\"topic\":\"valid\",\"receivedTimestamp\":\"2026-09-01T00:00:00Z\",\"payload\":2}\n";
-    String second = "{\"topic\":\"last\",\"receivedTimestamp\":\"2026-09-01T00:00:01Z\",\"payload\":3}\n";
-    Files.writeString(directory.resolve("events.ndjson"), malformed + first + "\"\\u0000\"\n" + second);
+    String first =
+        "{\"topic\":\"valid\",\"receivedTimestamp\":\"2026-09-01T00:00:00Z\",\"payload\":2}\n";
+    String second =
+        "{\"topic\":\"last\",\"receivedTimestamp\":\"2026-09-01T00:00:01Z\",\"payload\":3}\n";
+    Files.writeString(
+        directory.resolve("events.ndjson"), malformed + first + "\"\\u0000\"\n" + second);
     try (NdjsonReplayReader reader = new NdjsonReplayReader(directory, 1)) {
       assertEquals("valid", reader.next().topic());
       assertEquals("last", reader.next().topic());
@@ -148,12 +184,18 @@ class MqttReplayMainTest {
   @Test
   void skipsWildcardPublishTopicAndContinues() throws Exception {
     String timestamp = "\"receivedTimestamp\":\"2026-09-01T00:00:00Z\"";
-    Files.writeString(directory.resolve("events.ndjson"),
-        "{\"topic\":\"sensors/+/data\"," + timestamp + ",\"payload\":1}\n"
-            + "{\"topic\":\"sensors/device/data\"," + timestamp + ",\"payload\":2}\n");
+    Files.writeString(
+        directory.resolve("events.ndjson"),
+        "{\"topic\":\"sensors/+/data\","
+            + timestamp
+            + ",\"payload\":1}\n"
+            + "{\"topic\":\"sensors/device/data\","
+            + timestamp
+            + ",\"payload\":2}\n");
     java.io.PrintStream previous = System.err;
     java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
-    try (java.io.PrintStream errors = new java.io.PrintStream(output, true, StandardCharsets.UTF_8)) {
+    try (java.io.PrintStream errors =
+        new java.io.PrintStream(output, true, StandardCharsets.UTF_8)) {
       System.setErr(errors);
       try (NdjsonReplayReader reader = new NdjsonReplayReader(directory, 0)) {
         assertEquals("sensors/device/data", reader.next().topic());
@@ -170,10 +212,12 @@ class MqttReplayMainTest {
 
   @Test
   void skipsInvalidRecordInsideGzipAndContinues() throws Exception {
-    String content = "{\"topic\":\"a\",\"receivedTimestamp\":\"2026-09-01T00:00:00Z\",\"payload\":1}\n"
-        + "{\"topic\":\"invalid\"}\n"
-        + "{\"topic\":\"b\",\"receivedTimestamp\":\"2026-09-01T00:00:01Z\",\"payload\":2}\n";
-    try (GZIPOutputStream output = new GZIPOutputStream(Files.newOutputStream(directory.resolve("events.ndjson.gz")))) {
+    String content =
+        "{\"topic\":\"a\",\"receivedTimestamp\":\"2026-09-01T00:00:00Z\",\"payload\":1}\n"
+            + "{\"topic\":\"invalid\"}\n"
+            + "{\"topic\":\"b\",\"receivedTimestamp\":\"2026-09-01T00:00:01Z\",\"payload\":2}\n";
+    try (GZIPOutputStream output =
+        new GZIPOutputStream(Files.newOutputStream(directory.resolve("events.ndjson.gz")))) {
       output.write(content.getBytes(StandardCharsets.UTF_8));
     }
     try (NdjsonReplayReader reader = new NdjsonReplayReader(directory, 1)) {
@@ -187,21 +231,29 @@ class MqttReplayMainTest {
   @Test
   void groupsNestedTopicsUnderFirstChildFolder() {
     String prefix = "/main_folder/sub_folder";
-    assertEquals("/main_folder/sub_folder/drone_1",
+    assertEquals(
+        "/main_folder/sub_folder/drone_1",
         SessionKeyResolver.resolve(prefix + "/drone_1/position", false, prefix));
-    assertEquals("/main_folder/sub_folder/drone_1",
+    assertEquals(
+        "/main_folder/sub_folder/drone_1",
         SessionKeyResolver.resolve(prefix + "/drone_1/status/health", false, prefix));
-    assertEquals("/main_folder/sub_folder/drone_2",
+    assertEquals(
+        "/main_folder/sub_folder/drone_2",
         SessionKeyResolver.resolve(prefix + "/drone_2/position", false, prefix));
   }
 
   @Test
   void usesSharedFallbackSessionForUnmatchedTopics() {
     String prefix = "/main_folder/sub_folder";
-    for (String topic : new String[]{
-        "/other/drone_1/position", "/main_folder/sub_folderX/drone_1/position",
-        prefix + "/drone_1", prefix + "/drone_1/", prefix + "//position",
-        "/state/twins/RHIB-001"}) {
+    for (String topic :
+        new String[] {
+          "/other/drone_1/position",
+          "/main_folder/sub_folderX/drone_1/position",
+          prefix + "/drone_1",
+          prefix + "/drone_1/",
+          prefix + "//position",
+          "/state/twins/RHIB-001"
+        }) {
       assertEquals("", SessionKeyResolver.resolve(topic, false, prefix));
     }
   }
@@ -210,13 +262,29 @@ class MqttReplayMainTest {
   void preservesOriginalGroupingModesAndValidatesNewOption() {
     assertEquals("", SessionKeyResolver.resolve("a/b", false, null));
     assertEquals("a/b", SessionKeyResolver.resolve("a/b", true, null));
-    ReplayOptions options = ReplayOptions.parse(new String[]{
-        "--dir", directory.toString(), "--broker", "tcp://localhost:1883",
-        "--session-prefix", "/main_folder/sub_folder/"});
+    ReplayOptions options =
+        ReplayOptions.parse(
+            new String[] {
+              "--dir",
+              directory.toString(),
+              "--broker",
+              "tcp://localhost:1883",
+              "--session-prefix",
+              "/main_folder/sub_folder/"
+            });
     assertEquals("/main_folder/sub_folder", options.sessionPrefix());
-    assertThrows(IllegalArgumentException.class, () -> ReplayOptions.parse(new String[]{
-        "--dir", directory.toString(), "--broker", "tcp://localhost:1883",
-        "--session-prefix", "/main_folder/sub_folder", "--session-per-topic"}));
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            ReplayOptions.parse(
+                new String[] {
+                  "--dir",
+                  directory.toString(),
+                  "--broker",
+                  "tcp://localhost:1883",
+                  "--session-prefix",
+                  "/main_folder/sub_folder",
+                  "--session-per-topic"
+                }));
   }
 }
-

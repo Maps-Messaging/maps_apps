@@ -2,35 +2,19 @@ package io.mapsmessaging.tools.mqttreplay;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeoutException;
 import java.util.List;
 import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 /** Single-reader, fixed-session publishing pool. Each worker owns its MQTT connection. */
 final class PublishingPool implements AutoCloseable {
-  interface Session extends AutoCloseable {
-    void publish(ReplayEvent event) throws Exception;
-    default CompletableFuture<Void> publishAsync(ReplayEvent event) throws Exception {
-      publish(event);
-      return CompletableFuture.completedFuture(null);
-    }
-    default int outboundLimit() { return 1000; }
-    default int inFlightCount() { return 0; }
-    default String publicationDiagnostics() { return "unavailable"; }
-    void close() throws Exception;
-  }
-
-  interface SessionFactory {
-    Session open(int index) throws Exception;
-  }
-
   private final long publishTimeoutNanos;
   private final int maxInflight;
   private final String mqttVersion;
@@ -44,11 +28,9 @@ final class PublishingPool implements AutoCloseable {
   });
   private volatile boolean draining;
   private long lastDiagnosticSample = System.nanoTime();
-
   PublishingPool(int sessions, int capacity, SessionFactory factory, Consumer<ReplayEvent> callback) {
     this(sessions, capacity, factory, callback, "3.1.1");
   }
-
   PublishingPool(int sessions, int capacity, SessionFactory factory, Consumer<ReplayEvent> callback, String mqttVersion) {
     this(sessions, capacity, factory, callback, mqttVersion, 1);
   }
@@ -81,6 +63,10 @@ final class PublishingPool implements AutoCloseable {
 
   static int sessionIndex(String topic, int sessions) {
     return Math.floorMod(topic.hashCode(), sessions);
+  }
+
+  static boolean degraded(double rate, double median, boolean busy, long durationNanos) {
+    return busy && median > 0 && rate < median * 0.25 && durationNanos >= TimeUnit.SECONDS.toNanos(10);
   }
 
   int sessionCount() {
@@ -159,10 +145,6 @@ final class PublishingPool implements AutoCloseable {
     }
   }
 
-  static boolean degraded(double rate, double median, boolean busy, long durationNanos) {
-    return busy && median > 0 && rate < median * 0.25 && durationNanos >= TimeUnit.SECONDS.toNanos(10);
-  }
-
   private void sample() {
     long now = System.nanoTime();
     for (Worker worker : workers) {
@@ -208,6 +190,22 @@ final class PublishingPool implements AutoCloseable {
     }
   }
 
+  interface Session extends AutoCloseable {
+    void publish(ReplayEvent event) throws Exception;
+    default CompletableFuture<Void> publishAsync(ReplayEvent event) throws Exception {
+      publish(event);
+      return CompletableFuture.completedFuture(null);
+    }
+    default int outboundLimit() { return 1000; }
+    default int inFlightCount() { return 0; }
+    default String publicationDiagnostics() { return "unavailable"; }
+    void close() throws Exception;
+  }
+
+  interface SessionFactory {
+    Session open(int index) throws Exception;
+  }
+
   static final class DegradationTracker {
     private Long slowSince;
 
@@ -238,6 +236,8 @@ final class PublishingPool implements AutoCloseable {
     private final AtomicLong published = new AtomicLong();
     private final AtomicLong blockedCount = new AtomicLong();
     private final AtomicLong blockedNanos = new AtomicLong();
+    private final ArrayDeque<Pending> pending = new ArrayDeque<>();
+    private final DegradationTracker degradation = new DegradationTracker();
     private volatile long blockedSince;
     private volatile long lastSuccess;
     private volatile long activeSince;
@@ -247,12 +247,10 @@ final class PublishingPool implements AutoCloseable {
     private volatile int applicationLimit;
     private int pressureLevel;
     private long pressureSince;
-    private final ArrayDeque<Pending> pending = new ArrayDeque<>();
     private long busySince;
     private long totalBusyNanos;
     private long previousBusyNanos;
     private double utilisation;
-    private final DegradationTracker degradation = new DegradationTracker();
     private long previousSample = System.nanoTime();
     private long previousCount;
     private double rate;

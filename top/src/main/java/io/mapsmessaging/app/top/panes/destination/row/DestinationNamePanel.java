@@ -33,7 +33,7 @@ public class DestinationNamePanel extends DestinationStatusUpdate {
   @Override
   public void update(DestinationDTO statusMessage) {
     String name = statusMessage.getName();
-    if(name.length() > 15){
+    if (name.length() > 15) {
 
       name = name.substring(name.length() - 15).trim();
       if (name.endsWith("/")) {

@@ -31,7 +31,7 @@ public class DecimalSizeFormatter implements Formatter {
   private final boolean withSpace;
 
   public DecimalSizeFormatter(int len) {
-    this(len,false, true);
+    this(len, false, true);
   }
 
   public DecimalSizeFormatter(int len, boolean prepend, boolean withSpace) {
@@ -39,19 +39,6 @@ public class DecimalSizeFormatter implements Formatter {
     this.prepend = prepend;
     this.withSpace = withSpace;
   }
-
-  @Override
-  public String format(Object value) {
-    if (value instanceof Number) {
-      long val = ((Number) value).longValue();
-      if(withSpace) {
-        return pad(formatSize(val), len, prepend);
-      }
-      return pad(formatSizeNoSpace(val), len, prepend);
-    }
-    return null;
-  }
-
 
   public static String formatSizeNoSpace(long bytes) {
     if (bytes >= T) {
@@ -66,6 +53,7 @@ public class DecimalSizeFormatter implements Formatter {
       return "" + bytes;
     }
   }
+
   public static String formatSize(long bytes) {
     if (bytes >= T) {
       return String.format("%d T", (int) (bytes / (double) T));
@@ -78,5 +66,17 @@ public class DecimalSizeFormatter implements Formatter {
     } else {
       return "" + bytes;
     }
+  }
+
+  @Override
+  public String format(Object value) {
+    if (value instanceof Number) {
+      long val = ((Number) value).longValue();
+      if (withSpace) {
+        return pad(formatSize(val), len, prepend);
+      }
+      return pad(formatSizeNoSpace(val), len, prepend);
+    }
+    return null;
   }
 }

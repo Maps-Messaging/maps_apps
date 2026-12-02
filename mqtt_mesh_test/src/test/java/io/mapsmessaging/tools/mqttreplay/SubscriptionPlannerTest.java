@@ -8,7 +8,8 @@ import org.junit.jupiter.api.Test;
 class SubscriptionPlannerTest {
   @Test
   void hierarchyPreservesEmptyLevelsAndTerminals() {
-    SubscriptionPlanner.Node root = SubscriptionPlanner.hierarchy(Map.of("/a", 3L, "/a/", 2L, "//a", 4L, "$SYS/x", 1L));
+    SubscriptionPlanner.Node root =
+        SubscriptionPlanner.hierarchy(Map.of("/a", 3L, "/a/", 2L, "//a", 4L, "$SYS/x", 1L));
     assertEquals(10L, root.aggregate);
     assertEquals(3L, root.children.get("").children.get("a").direct);
     assertEquals(5L, root.children.get("").children.get("a").aggregate);
@@ -28,10 +29,15 @@ class SubscriptionPlannerTest {
     Map<String, Long> counts = Map.of("/a", 3L, "/a/x", 7L, "/b/x", 10L, "$SYS/x", 10L);
     var plan = SubscriptionPlanner.plan(counts, 3, "#");
     assertEquals(plan, SubscriptionPlanner.plan(counts, 3, "#"));
-    assertEquals(List.of(10L, 10L, 10L), plan.stream().map(SubscriptionPlanner.Assignment::events).toList());
+    assertEquals(
+        List.of(10L, 10L, 10L), plan.stream().map(SubscriptionPlanner.Assignment::events).toList());
     for (String topic : counts.keySet()) {
-      assertEquals(1L, plan.stream().flatMap(item -> item.values().stream())
-          .filter(filter -> SubscriptionPlanner.matches(filter, topic)).count());
+      assertEquals(
+          1L,
+          plan.stream()
+              .flatMap(item -> item.values().stream())
+              .filter(filter -> SubscriptionPlanner.matches(filter, topic))
+              .count());
     }
   }
 
@@ -44,8 +50,8 @@ class SubscriptionPlannerTest {
 
   @Test
   void missingCoverageRejected() {
-    assertThrows(IllegalArgumentException.class,
-        () -> SubscriptionPlanner.plan(Map.of("b", 1L), 2, "a/#"));
+    assertThrows(
+        IllegalArgumentException.class, () -> SubscriptionPlanner.plan(Map.of("b", 1L), 2, "a/#"));
   }
 
   @Test

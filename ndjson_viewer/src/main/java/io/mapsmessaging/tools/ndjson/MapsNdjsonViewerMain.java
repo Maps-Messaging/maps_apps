@@ -16,7 +16,7 @@ public final class MapsNdjsonViewerMain {
 
   private MapsNdjsonViewerMain() {}
 
-  public static void main(String[] args) {
+  static void main(String[] args) {
     int exitCode = run(args);
     if (exitCode != 0) {
       System.exit(exitCode);
@@ -53,9 +53,7 @@ public final class MapsNdjsonViewerMain {
           var summary = database.databaseSummary();
           System.err.printf(
               "Opened DuckDB database %s with %,d record(s) across %,d base table(s)%n",
-              databasePath,
-              summary.recordCount(),
-              summary.tableCount());
+              databasePath, summary.recordCount(), summary.tableCount());
           if (!summary.tableNames().isEmpty()) {
             int shown = Math.min(20, summary.tableNames().size());
             System.err.printf(
@@ -75,9 +73,8 @@ public final class MapsNdjsonViewerMain {
     }
   }
 
-  private static void inspect(
-      DuckDbLogDatabase database,
-      NdjsonViewerArguments arguments) throws Exception {
+  private static void inspect(DuckDbLogDatabase database, NdjsonViewerArguments arguments)
+      throws Exception {
     if (arguments.topics()) {
       execute(database, DuckDbLogDatabase.TOPICS_SQL, arguments);
     } else if (arguments.sql() != null) {
@@ -108,11 +105,9 @@ public final class MapsNdjsonViewerMain {
   }
 
   private static void execute(
-      DuckDbLogDatabase database,
-      String sql,
-      NdjsonViewerArguments arguments) throws Exception {
+      DuckDbLogDatabase database, String sql, NdjsonViewerArguments arguments) throws Exception {
     try (PrintWriter output = createOutput(arguments);
-         DuckDbLogDatabase.Query query = database.query(sql)) {
+        DuckDbLogDatabase.Query query = database.query(sql)) {
       if (query.hasResultSet()) {
         new QueryResultPrinter().print(query.resultSet(), arguments.format(), output);
       } else {
@@ -143,13 +138,16 @@ public final class MapsNdjsonViewerMain {
     output.println("  --sql <query>            execute SQL against maps_log or mavlink_log");
     output.println("  --interactive            open the SQL prompt, including inside an IDE");
     output.println("  -ui, --ui                open the DuckDB UI in the default browser");
-    output.println("  --mcp                    expose the loaded DuckDB data as a stdio MCP server");
+    output.println(
+        "  --mcp                    expose the loaded DuckDB data as a stdio MCP server");
     output.println("  --mcp-http               expose MCP over Streamable HTTP at /mcp");
     output.println("  --bind <address>         HTTP bind address, default 127.0.0.1");
     output.println("  --port <port>            HTTP port, default 8090");
-    output.println("  --database <file>        persist imports or open an existing DuckDB database");
+    output.println(
+        "  --database <file>        persist imports or open an existing DuckDB database");
     output.println("  --format table|ndjson|csv|raw");
-    output.println("  --raw                    emit a single selected column without a result envelope");
+    output.println(
+        "  --raw                    emit a single selected column without a result envelope");
     output.println("  --output <file>          write query results to a file");
     output.println();
     output.println("Without an input path, --database must name an existing database.");

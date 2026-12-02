@@ -12,18 +12,18 @@ import java.nio.file.StandardOpenOption;
 public class CsvLogWriter implements LogWriter {
 
   private static final String[] HEADERS = {
-      "receivedTimestamp",
-      "serverTimestamp",
-      "serverTimeMs",
-      "latencyMs",
-      "topic",
-      "contentType",
-      "correlationData",
-      "identifier",
-      "qos",
-      "protocol",
-      "sessionId",
-      "metaVersion"
+    "receivedTimestamp",
+    "serverTimestamp",
+    "serverTimeMs",
+    "latencyMs",
+    "topic",
+    "contentType",
+    "correlationData",
+    "identifier",
+    "qos",
+    "protocol",
+    "sessionId",
+    "metaVersion"
   };
 
   private final String outputFileName;
@@ -49,11 +49,12 @@ public class CsvLogWriter implements LogWriter {
 
     LogFiles.createFileIfAbsent(outputPath);
 
-    writer = Files.newBufferedWriter(
-        outputPath,
-        StandardCharsets.UTF_8,
-        StandardOpenOption.CREATE,
-        StandardOpenOption.APPEND);
+    writer =
+        Files.newBufferedWriter(
+            outputPath,
+            StandardCharsets.UTF_8,
+            StandardOpenOption.CREATE,
+            StandardOpenOption.APPEND);
 
     closeWriter = true;
 
@@ -122,10 +123,7 @@ public class CsvLogWriter implements LogWriter {
     }
 
     boolean mustQuote =
-        value.contains(",")
-            || value.contains("\"")
-            || value.contains("\n")
-            || value.contains("\r");
+        value.contains(",") || value.contains("\"") || value.contains("\n") || value.contains("\r");
 
     String escapedValue = value.replace("\"", "\"\"");
 

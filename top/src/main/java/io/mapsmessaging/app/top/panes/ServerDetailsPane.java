@@ -22,7 +22,6 @@ package io.mapsmessaging.app.top.panes;
 import com.googlecode.lanterna.graphics.TextGraphics;
 import io.mapsmessaging.app.top.panes.server.*;
 import io.mapsmessaging.dto.rest.ServerInfoDTO;
-
 import java.util.ArrayList;
 import java.util.List;
 
@@ -49,10 +48,9 @@ public class ServerDetailsPane extends PaneUpdate {
   }
 
   public void update(Object obj) {
-    if (!(obj instanceof ServerInfoDTO)) {
+    if (!(obj instanceof ServerInfoDTO statusMessage)) {
       return;
     }
-    ServerInfoDTO statusMessage = (ServerInfoDTO) obj;
     for (ServerDetailsUpdate serverStatusUpdate : panes) {
       serverStatusUpdate.update(statusMessage);
     }

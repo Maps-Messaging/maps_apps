@@ -3,13 +3,12 @@ package io.mapsmessaging.tools.mavlink;
 import io.mapsmessaging.tools.mavlink.tlog.TlogRecord;
 import io.mapsmessaging.tools.mavlink.tlog.TlogRecordReader;
 import io.mapsmessaging.tools.mavlink.tlog.TlogRecordWriter;
-import picocli.CommandLine;
-import picocli.CommandLine.Command;
-import picocli.CommandLine.Parameters;
-
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.concurrent.Callable;
+import picocli.CommandLine;
+import picocli.CommandLine.Command;
+import picocli.CommandLine.Parameters;
 
 @Command(
     name = "maps-mavlink-tlog-tail",
@@ -27,7 +26,7 @@ public class TlogTailExtractor implements Callable<Integer> {
   @Parameters(index = "2", paramLabel = "DURATION", converter = TimeOffsetConverter.class)
   private Duration duration;
 
-  public static void main(String[] arguments) {
+  static void main(String[] arguments) {
     System.exit(new CommandLine(new TlogTailExtractor()).execute(arguments));
   }
 

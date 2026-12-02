@@ -53,10 +53,6 @@ public class MapsValueLoggerArguments {
     this.trustStorePasswordFile = trustStorePasswordFile;
   }
 
-  public boolean isTlsUrl() {
-    return url.regionMatches(true, 0, "ssl://", 0, "ssl://".length());
-  }
-
   public static MapsValueLoggerArguments parse(String[] args) {
     return parse(args, System::getenv);
   }
@@ -177,47 +173,39 @@ public class MapsValueLoggerArguments {
     username = fallback(username, env, "MAPS_LOGGER_USERNAME");
     passwordFile = fallback(passwordFile, env, "MAPS_LOGGER_PASSWORD_FILE");
     keyStore = fallback(keyStore, env, "MAPS_LOGGER_KEYSTORE");
-    keyStorePasswordFile = fallback(keyStorePasswordFile, env, "MAPS_LOGGER_KEYSTORE_PASSWORD_FILE");
+    keyStorePasswordFile =
+        fallback(keyStorePasswordFile, env, "MAPS_LOGGER_KEYSTORE_PASSWORD_FILE");
     trustStore = fallback(trustStore, env, "MAPS_LOGGER_TRUSTSTORE");
-    trustStorePasswordFile = fallback(trustStorePasswordFile, env, "MAPS_LOGGER_TRUSTSTORE_PASSWORD_FILE");
+    trustStorePasswordFile =
+        fallback(trustStorePasswordFile, env, "MAPS_LOGGER_TRUSTSTORE_PASSWORD_FILE");
 
     if (url == null || url.isBlank()) {
-      throw new IllegalArgumentException("Missing required argument: --url (or set MAPS_LOGGER_URL)");
+      throw new IllegalArgumentException(
+          "Missing required argument: --url (or set MAPS_LOGGER_URL)");
     }
 
-    OutputFormat resolvedFormat = (outputDir != null)
-        ? (requestedOutputFormat != null ? requestedOutputFormat : OutputFormat.CSV)
-        : OutputFormat.resolve(outputFileName, requestedOutputFormat);
+    OutputFormat resolvedFormat =
+        (outputDir != null)
+            ? (requestedOutputFormat != null ? requestedOutputFormat : OutputFormat.CSV)
+            : OutputFormat.resolve(outputFileName, requestedOutputFormat);
 
-    MapsValueLoggerArguments arguments = new MapsValueLoggerArguments(url, parseTopics(topic), qos,
-        outputFileName, outputDir, resolvedFormat, diskWarnMb, username, passwordFile, keyStore,
-        keyStorePasswordFile, trustStore, trustStorePasswordFile);
+    MapsValueLoggerArguments arguments =
+        new MapsValueLoggerArguments(
+            url,
+            parseTopics(topic),
+            qos,
+            outputFileName,
+            outputDir,
+            resolvedFormat,
+            diskWarnMb,
+            username,
+            passwordFile,
+            keyStore,
+            keyStorePasswordFile,
+            trustStore,
+            trustStorePasswordFile);
     arguments.validateSecurity();
     return arguments;
-  }
-
-  private void validateSecurity() {
-    if (passwordFile != null && username == null) {
-      throw new IllegalArgumentException("--password-file requires --username");
-    }
-
-    if ((keyStore != null || trustStore != null) && !isTlsUrl()) {
-      throw new IllegalArgumentException("--keystore and --truststore require an ssl:// URL");
-    }
-
-    if (keyStore != null && keyStorePasswordFile == null) {
-      throw new IllegalArgumentException("--keystore requires --keystore-password-file");
-    }
-
-    if (trustStore != null && trustStorePasswordFile == null) {
-      throw new IllegalArgumentException("--truststore requires --truststore-password-file");
-    }
-
-    requireReadable(passwordFile, "--password-file");
-    requireReadable(keyStore, "--keystore");
-    requireReadable(keyStorePasswordFile, "--keystore-password-file");
-    requireReadable(trustStore, "--truststore");
-    requireReadable(trustStorePasswordFile, "--truststore-password-file");
   }
 
   private static void requireReadable(String file, String name) {
@@ -236,10 +224,11 @@ public class MapsValueLoggerArguments {
   }
 
   private static List<String> parseTopics(String topicText) {
-    List<String> parsed = Arrays.stream(topicText.split(","))
-        .map(String::trim)
-        .filter(value -> !value.isEmpty())
-        .toList();
+    List<String> parsed =
+        Arrays.stream(topicText.split(","))
+            .map(String::trim)
+            .filter(value -> !value.isEmpty())
+            .toList();
 
     if (parsed.isEmpty()) {
       throw new IllegalArgumentException("--topic must contain at least one topic filter");
@@ -252,23 +241,17 @@ public class MapsValueLoggerArguments {
     System.err.println("Usage:");
     System.err.println(
         "  maps-value-logger --url <url> [--topic <topic>[,<topic>...]] [--qos <0|1|2>]");
-    System.err.println(
-        "    [--format <csv|json>] [--output <file> | --output-dir <dir>]");
-    System.err.println(
-        "    [--disk-warn-mb <mb>] [--username <name> [--password-file <file>]]");
-    System.err.println(
-        "    [--keystore <p12> --keystore-password-file <file>]");
-    System.err.println(
-        "    [--truststore <p12> --truststore-password-file <file>]");
+    System.err.println("    [--format <csv|json>] [--output <file> | --output-dir <dir>]");
+    System.err.println("    [--disk-warn-mb <mb>] [--username <name> [--password-file <file>]]");
+    System.err.println("    [--keystore <p12> --keystore-password-file <file>]");
+    System.err.println("    [--truststore <p12> --truststore-password-file <file>]");
     System.err.println();
     System.err.println(
         "Environment variables: MAPS_LOGGER_URL, MAPS_LOGGER_TOPIC, MAPS_LOGGER_QOS, MAPS_LOGGER_FORMAT,");
-    System.err.println(
-        "  MAPS_LOGGER_OUTPUT_DIR, MAPS_LOGGER_DISK_WARN_MB, MAPS_LOGGER_USERNAME,");
+    System.err.println("  MAPS_LOGGER_OUTPUT_DIR, MAPS_LOGGER_DISK_WARN_MB, MAPS_LOGGER_USERNAME,");
     System.err.println(
         "  MAPS_LOGGER_PASSWORD_FILE, MAPS_LOGGER_KEYSTORE, MAPS_LOGGER_KEYSTORE_PASSWORD_FILE,");
-    System.err.println(
-        "  MAPS_LOGGER_TRUSTSTORE, MAPS_LOGGER_TRUSTSTORE_PASSWORD_FILE");
+    System.err.println("  MAPS_LOGGER_TRUSTSTORE, MAPS_LOGGER_TRUSTSTORE_PASSWORD_FILE");
   }
 
   private static String readRequiredValue(String[] args, int index, String name) {
@@ -311,5 +294,33 @@ public class MapsValueLoggerArguments {
     } catch (NumberFormatException exception) {
       throw new IllegalArgumentException("--disk-warn-mb must be a positive integer", exception);
     }
+  }
+
+  public boolean isTlsUrl() {
+    return url.regionMatches(true, 0, "ssl://", 0, "ssl://".length());
+  }
+
+  private void validateSecurity() {
+    if (passwordFile != null && username == null) {
+      throw new IllegalArgumentException("--password-file requires --username");
+    }
+
+    if ((keyStore != null || trustStore != null) && !isTlsUrl()) {
+      throw new IllegalArgumentException("--keystore and --truststore require an ssl:// URL");
+    }
+
+    if (keyStore != null && keyStorePasswordFile == null) {
+      throw new IllegalArgumentException("--keystore requires --keystore-password-file");
+    }
+
+    if (trustStore != null && trustStorePasswordFile == null) {
+      throw new IllegalArgumentException("--truststore requires --truststore-password-file");
+    }
+
+    requireReadable(passwordFile, "--password-file");
+    requireReadable(keyStore, "--keystore");
+    requireReadable(keyStorePasswordFile, "--keystore-password-file");
+    requireReadable(trustStore, "--truststore");
+    requireReadable(trustStorePasswordFile, "--truststore-password-file");
   }
 }

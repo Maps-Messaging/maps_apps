@@ -20,8 +20,7 @@ import java.util.concurrent.Callable;
 @Command(
     name = "maps-mavlink-tlog-system-id",
     mixinStandardHelpOptions = true,
-    description = "Rewrite one MAVLink system ID in a TLOG and recalculate frame checksums"
-)
+    description = "Rewrite one MAVLink system ID in a TLOG and recalculate frame checksums")
 public class TlogSystemIdRewriter implements Callable<Integer> {
 
   @Parameters(index = "0", paramLabel = "INPUT.tlog")
@@ -36,7 +35,11 @@ public class TlogSystemIdRewriter implements Callable<Integer> {
   @Parameters(index = "3", paramLabel = "NEW_SYSTEM_ID")
   private int newSystemId;
 
-  @Option(names = "--start-offset", defaultValue = "0", converter = TimeOffsetConverter.class, paramLabel = "OFFSET")
+  @Option(
+      names = "--start-offset",
+      defaultValue = "0",
+      converter = TimeOffsetConverter.class,
+      paramLabel = "OFFSET")
   private Duration startOffset;
 
   @Option(names = "--end-offset", converter = TimeOffsetConverter.class, paramLabel = "OFFSET")
@@ -45,7 +48,7 @@ public class TlogSystemIdRewriter implements Callable<Integer> {
   @Option(names = "--dialect-file", paramLabel = "FILE")
   private Path dialectFile;
 
-  public static void main(String[] arguments) {
+  static void main(String[] arguments) {
     System.exit(new CommandLine(new TlogSystemIdRewriter()).execute(arguments));
   }
 
@@ -54,10 +57,10 @@ public class TlogSystemIdRewriter implements Callable<Integer> {
     validateArguments();
 
     MavlinkMessageFormatLoader loader = MavlinkMessageFormatLoader.getInstance();
-    MavlinkCodec mavlinkCodec = dialectFile == null
-        ? loader.getDialectOrThrow("common")
-        : loader.loadDialect(dialectFile);
-    MavlinkSystemIdPacketRewriter packetRewriter = new MavlinkSystemIdPacketRewriter(mavlinkCodec.getRegistry());
+    MavlinkCodec mavlinkCodec =
+        dialectFile == null ? loader.getDialectOrThrow("common") : loader.loadDialect(dialectFile);
+    MavlinkSystemIdPacketRewriter packetRewriter =
+        new MavlinkSystemIdPacketRewriter(mavlinkCodec.getRegistry());
     MavlinkPacketReader packetReader = new MavlinkPacketReader();
 
     long firstTimestampMicros = -1;
@@ -66,10 +69,8 @@ public class TlogSystemIdRewriter implements Callable<Integer> {
     long totalRecords = 0;
     long rewrittenRecords = 0;
 
-    try (
-        TlogRecordReader tlogRecordReader = new TlogRecordReader(inputPath);
-        TlogRecordWriter tlogRecordWriter = new TlogRecordWriter(outputPath)
-    ) {
+    try (TlogRecordReader tlogRecordReader = new TlogRecordReader(inputPath);
+        TlogRecordWriter tlogRecordWriter = new TlogRecordWriter(outputPath)) {
       TlogRecord tlogRecord;
       while ((tlogRecord = tlogRecordReader.read()) != null) {
         if (firstTimestampMicros < 0) {
@@ -94,12 +95,7 @@ public class TlogSystemIdRewriter implements Callable<Integer> {
 
     System.out.printf(
         "Rewrote system ID %d to %d in %d of %d TLOG records: %s%n",
-        oldSystemId,
-        newSystemId,
-        rewrittenRecords,
-        totalRecords,
-        outputPath.toAbsolutePath()
-    );
+        oldSystemId, newSystemId, rewrittenRecords, totalRecords, outputPath.toAbsolutePath());
     return rewrittenRecords == 0 ? 1 : 0;
   }
 
@@ -107,19 +103,23 @@ public class TlogSystemIdRewriter implements Callable<Integer> {
     validateSystemId(oldSystemId, "Old system ID");
     validateSystemId(newSystemId, "New system ID");
     if (oldSystemId == newSystemId) {
-      throw new CommandLine.ParameterException(new CommandLine(this), "Old and new system IDs must differ");
+      throw new CommandLine.ParameterException(
+          new CommandLine(this), "Old and new system IDs must differ");
     }
     if (endOffset != null && endOffset.compareTo(startOffset) < 0) {
-      throw new CommandLine.ParameterException(new CommandLine(this), "End offset must not be before start offset");
+      throw new CommandLine.ParameterException(
+          new CommandLine(this), "End offset must not be before start offset");
     }
     if (inputPath.toAbsolutePath().normalize().equals(outputPath.toAbsolutePath().normalize())) {
-      throw new CommandLine.ParameterException(new CommandLine(this), "Output file must not replace the input file");
+      throw new CommandLine.ParameterException(
+          new CommandLine(this), "Output file must not replace the input file");
     }
   }
 
   private void validateSystemId(int systemId, String name) {
     if (systemId < 0 || systemId > 255) {
-      throw new CommandLine.ParameterException(new CommandLine(this), name + " must be between 0 and 255");
+      throw new CommandLine.ParameterException(
+          new CommandLine(this), name + " must be between 0 and 255");
     }
   }
 }

@@ -10,13 +10,15 @@ public class ReplayTimeline implements AutoCloseable {
 
   private final List<SourceCursor> sourceCursors;
 
-  public ReplayTimeline(List<Path> captureFiles, ReplayFormat replayFormat, long rawDelayNanos) throws IOException {
+  public ReplayTimeline(List<Path> captureFiles, ReplayFormat replayFormat, long rawDelayNanos)
+      throws IOException {
     ReplaySourceFactory replaySourceFactory = new ReplaySourceFactory();
     this.sourceCursors = new ArrayList<>();
 
     try {
       for (Path captureFile : captureFiles) {
-        ReplaySource replaySource = replaySourceFactory.create(captureFile, replayFormat, rawDelayNanos);
+        ReplaySource replaySource =
+            replaySourceFactory.create(captureFile, replayFormat, rawDelayNanos);
         ReplayFrame replayFrame = replaySource.nextFrame();
         if (replayFrame == null) {
           replaySource.close();
@@ -32,30 +34,32 @@ public class ReplayTimeline implements AutoCloseable {
   }
 
   public TimedReplayFrame nextFrame() throws IOException {
-    SourceCursor sourceCursor = sourceCursors.stream()
-        .filter(SourceCursor::hasFrame)
-        .min(Comparator.comparingLong(SourceCursor::timelineNanos).thenComparing(cursor -> cursor.sourcePath().toString()))
-        .orElse(null);
+    SourceCursor sourceCursor =
+        sourceCursors.stream()
+            .filter(SourceCursor::hasFrame)
+            .min(
+                Comparator.comparingLong(SourceCursor::timelineNanos)
+                    .thenComparing(cursor -> cursor.sourcePath().toString()))
+            .orElse(null);
 
     if (sourceCursor == null) {
       return null;
     }
 
-    TimedReplayFrame timedReplayFrame = new TimedReplayFrame(
-        sourceCursor.sourcePath(),
-        sourceCursor.timelineNanos(),
-        sourceCursor.replayFrame()
-    );
+    TimedReplayFrame timedReplayFrame =
+        new TimedReplayFrame(
+            sourceCursor.sourcePath(), sourceCursor.timelineNanos(), sourceCursor.replayFrame());
     sourceCursor.advance();
     return timedReplayFrame;
   }
 
   private void initialiseTimelines() {
-    long sourceTimelineOrigin = sourceCursors.stream()
-        .filter(SourceCursor::usesSourceTimeline)
-        .mapToLong(cursor -> cursor.replayFrame().sourceTimestampNanos())
-        .min()
-        .orElse(0);
+    long sourceTimelineOrigin =
+        sourceCursors.stream()
+            .filter(SourceCursor::usesSourceTimeline)
+            .mapToLong(cursor -> cursor.replayFrame().sourceTimestampNanos())
+            .min()
+            .orElse(0);
 
     for (SourceCursor sourceCursor : sourceCursors) {
       sourceCursor.initialiseTimeline(sourceTimelineOrigin);

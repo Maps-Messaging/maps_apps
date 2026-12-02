@@ -45,14 +45,15 @@ public class TerminalTop {
   private final DestinationPane destinationPane;
   private final InterfacesPane interfacesPane;
 
-  private final  Screen screen;
+  private final Screen screen;
   private final AtomicBoolean runFlag;
-  private boolean disconnected = false;
   private final PaneUpdate[] panels;
+  private boolean disconnected = false;
   private int idx = 0;
   private long switchDisplay = System.currentTimeMillis() + 3000;
 
-  @SuppressWarnings("java:S2095") // Yes we create a resource for the terminal, but will close on exit
+  @SuppressWarnings(
+      "java:S2095") // Yes we create a resource for the terminal, but will close on exit
   public TerminalTop(String url, String username, String password) throws IOException {
     runFlag = new AtomicBoolean(true);
     restConnection = RestRequestManager.getInstance();
@@ -73,7 +74,7 @@ public class TerminalTop {
     boldText.setForegroundColor(TextColor.ANSI.WHITE_BRIGHT);
     serverDetailsPane = new ServerDetailsPane(normalText, boldText);
     serverStatusPane = new ServerStatusPane(normalText, boldText);
-    destinationPane = new DestinationPane(6, rows,  normalText, boldText, headerText);
+    destinationPane = new DestinationPane(6, rows, normalText, boldText, headerText);
     interfacesPane = new InterfacesPane(6, rows, normalText, boldText, headerText);
     panels = new PaneUpdate[2];
     panels[0] = destinationPane;
@@ -82,14 +83,14 @@ public class TerminalTop {
     runLoop();
   }
 
-  public void stop(){
+  public void stop() {
     runFlag.set(false);
   }
 
   private void runLoop() throws IOException {
     Object message;
-    long nextUpdate = System.currentTimeMillis()+60000;
-    while(runFlag.get()){
+    long nextUpdate = System.currentTimeMillis() + 60000;
+    while (runFlag.get()) {
       nextUpdate = waitForSomething(nextUpdate);
       message = restConnection.getUpdate();
       if (message != null) {
@@ -155,12 +156,12 @@ public class TerminalTop {
       TextGraphics invertTextGraphics = screen.newTextGraphics();
       invertTextGraphics.setForegroundColor(TextColor.ANSI.BLACK);
       invertTextGraphics.setBackgroundColor(TextColor.ANSI.WHITE);
-      invertTextGraphics.putString(0, 0, "No Data received from server                                                  ");
+      invertTextGraphics.putString(
+          0, 0, "No Data received from server                                                  ");
       screen.refresh();
       disconnected = true;
     } catch (IOException e) {
       // Ignore
     }
   }
-
 }

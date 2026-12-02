@@ -29,10 +29,15 @@ public abstract class InterfacesStatusUpdate {
 
   protected final Panel panel;
 
-  protected InterfacesStatusUpdate(int row, int col, String label, TextGraphics labelText, TextGraphics valueText, Formatter formatter) {
+  protected InterfacesStatusUpdate(
+      int row,
+      int col,
+      String label,
+      TextGraphics labelText,
+      TextGraphics valueText,
+      Formatter formatter) {
     panel = new StringPanel(row, col, label, labelText, valueText, formatter);
   }
 
   public abstract void update(InterfaceStatusDTO statusMessage);
-
 }

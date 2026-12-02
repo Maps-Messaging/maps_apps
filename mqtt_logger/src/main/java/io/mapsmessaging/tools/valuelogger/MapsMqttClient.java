@@ -27,12 +27,6 @@ public class MapsMqttClient {
   static final long HEALTH_CHECK_PERIOD_SECONDS = 5L;
   static final long RECONNECT_RETRY_MILLIS = 1_000L;
   static final long FORCED_DISCONNECT_TIMEOUT_MILLIS = 1_000L;
-
-  @FunctionalInterface
-  interface ClientFactory {
-    MqttAsyncClient create(String url, String clientId) throws MqttException;
-  }
-
   private final MapsValueLoggerArguments arguments;
   private final MqttMessageHandler messageHandler;
   private final ClientFactory clientFactory;
@@ -40,13 +34,9 @@ public class MapsMqttClient {
   private final ScheduledExecutorService healthExecutor;
   private final AtomicBoolean running;
   private final AtomicBoolean reconnecting;
-
   private volatile MqttAsyncClient mqttClient;
   private volatile ScheduledFuture<?> healthTask;
-
-  public MapsMqttClient(
-      MapsValueLoggerArguments arguments,
-      MqttMessageHandler messageHandler) {
+  public MapsMqttClient(MapsValueLoggerArguments arguments, MqttMessageHandler messageHandler) {
     this(
         arguments,
         messageHandler,
@@ -68,46 +58,6 @@ public class MapsMqttClient {
     this.healthExecutor = healthExecutor;
     this.running = new AtomicBoolean(false);
     this.reconnecting = new AtomicBoolean(false);
-  }
-
-  public void start() throws Exception {
-    if (!running.compareAndSet(false, true)) {
-      return;
-    }
-
-    try {
-      createAndConnect();
-      healthTask = healthExecutor.scheduleWithFixedDelay(
-          this::checkConnectionHealth,
-          HEALTH_CHECK_INITIAL_DELAY_SECONDS,
-          HEALTH_CHECK_PERIOD_SECONDS,
-          TimeUnit.SECONDS);
-    } catch (Exception exception) {
-      running.set(false);
-      destroyClient();
-      throw exception;
-    }
-  }
-
-  public void stop() {
-    running.set(false);
-
-    ScheduledFuture<?> task = healthTask;
-    if (task != null) {
-      task.cancel(true);
-    }
-
-    try {
-      healthExecutor.shutdownNow();
-    } catch (Exception ignored) {
-    }
-
-    try {
-      reconnectExecutor.shutdownNow();
-    } catch (Exception ignored) {
-    }
-
-    destroyClient();
   }
 
   static MqttConnectOptions createConnectionOptions(MapsValueLoggerArguments arguments)
@@ -138,6 +88,55 @@ public class MapsMqttClient {
     return connectionOptions;
   }
 
+  private static ThreadFactory namedThreadFactory(String name) {
+    return runnable -> {
+      Thread thread = new Thread(runnable, name);
+      thread.setDaemon(false);
+      return thread;
+    };
+  }
+
+  public void start() throws Exception {
+    if (!running.compareAndSet(false, true)) {
+      return;
+    }
+
+    try {
+      createAndConnect();
+      healthTask =
+          healthExecutor.scheduleWithFixedDelay(
+              this::checkConnectionHealth,
+              HEALTH_CHECK_INITIAL_DELAY_SECONDS,
+              HEALTH_CHECK_PERIOD_SECONDS,
+              TimeUnit.SECONDS);
+    } catch (Exception exception) {
+      running.set(false);
+      destroyClient();
+      throw exception;
+    }
+  }
+
+  public void stop() {
+    running.set(false);
+
+    ScheduledFuture<?> task = healthTask;
+    if (task != null) {
+      task.cancel(true);
+    }
+
+    try {
+      healthExecutor.shutdownNow();
+    } catch (Exception ignored) {
+    }
+
+    try {
+      reconnectExecutor.shutdownNow();
+    } catch (Exception ignored) {
+    }
+
+    destroyClient();
+  }
+
   private synchronized void createAndConnect() throws Exception {
     if (!running.get()) {
       return;
@@ -148,41 +147,38 @@ public class MapsMqttClient {
     String clientId = "maps-value-logger-" + UUID.randomUUID() + "?Transformation=Message-JSON";
     MqttAsyncClient client = clientFactory.create(arguments.getUrl(), clientId);
     client.setManualAcks(true);
-    client.setCallback(new MqttCallbackExtended() {
+    client.setCallback(
+        new MqttCallbackExtended() {
 
-      @Override
-      public void connectionLost(Throwable cause) {
-        if (cause != null) {
-          System.err.println("MQTT connection lost: " + cause.getMessage());
-        } else {
-          System.err.println("MQTT connection lost");
-        }
+          @Override
+          public void connectionLost(Throwable cause) {
+            if (cause != null) {
+              System.err.println("MQTT connection lost: " + cause.getMessage());
+            } else {
+              System.err.println("MQTT connection lost");
+            }
 
-        if (client == mqttClient) {
-          scheduleReconnect("connection lost callback");
-        }
-      }
+            if (client == mqttClient) {
+              scheduleReconnect("connection lost callback");
+            }
+          }
 
-      @Override
-      public void messageArrived(String topic, MqttMessage message) {
-        int messageId = message.getId();
-        int qos = message.getQos();
+          @Override
+          public void messageArrived(String topic, MqttMessage message) {
+            int messageId = message.getId();
+            int qos = message.getQos();
 
-        messageHandler.onMessage(
-            topic,
-            message,
-            () -> acknowledge(client, messageId, qos));
-      }
+            messageHandler.onMessage(topic, message, () -> acknowledge(client, messageId, qos));
+          }
 
-      @Override
-      public void deliveryComplete(IMqttDeliveryToken token) {
-      }
+          @Override
+          public void deliveryComplete(IMqttDeliveryToken token) {}
 
-      @Override
-      public void connectComplete(boolean reconnect, String serverURI) {
-        System.err.println("MQTT connected: " + serverURI + ", reconnect=" + reconnect);
-      }
-    });
+          @Override
+          public void connectComplete(boolean reconnect, String serverURI) {
+            System.err.println("MQTT connected: " + serverURI + ", reconnect=" + reconnect);
+          }
+        });
 
     mqttClient = client;
 
@@ -220,10 +216,7 @@ public class MapsMqttClient {
       client.messageArrivedComplete(messageId, qos);
     } catch (MqttException exception) {
       System.err.println(
-          "MQTT acknowledgement failed for message "
-              + messageId
-              + ": "
-              + exception.getMessage());
+          "MQTT acknowledgement failed for message " + messageId + ": " + exception.getMessage());
 
       if (client == mqttClient) {
         scheduleReconnect("message acknowledgement failed");
@@ -254,28 +247,29 @@ public class MapsMqttClient {
 
     System.err.println("MQTT reconnect scheduled: " + reason);
 
-    reconnectExecutor.submit(() -> {
-      try {
-        while (running.get()) {
+    reconnectExecutor.submit(
+        () -> {
           try {
-            createAndConnect();
-            return;
-          } catch (Exception exception) {
-            System.err.println("MQTT reconnect failed: " + exception.getMessage());
-            sleepBeforeRetry();
-          }
-        }
-      } finally {
-        reconnecting.set(false);
+            while (running.get()) {
+              try {
+                createAndConnect();
+                return;
+              } catch (Exception exception) {
+                System.err.println("MQTT reconnect failed: " + exception.getMessage());
+                sleepBeforeRetry();
+              }
+            }
+          } finally {
+            reconnecting.set(false);
 
-        if (running.get()) {
-          MqttAsyncClient client = mqttClient;
-          if (client == null || !client.isConnected()) {
-            scheduleReconnect("connection still unavailable after reconnect loop");
+            if (running.get()) {
+              MqttAsyncClient client = mqttClient;
+              if (client == null || !client.isConnected()) {
+                scheduleReconnect("connection still unavailable after reconnect loop");
+              }
+            }
           }
-        }
-      }
-    });
+        });
   }
 
   private synchronized void destroyClient() {
@@ -307,11 +301,8 @@ public class MapsMqttClient {
     }
   }
 
-  private static ThreadFactory namedThreadFactory(String name) {
-    return runnable -> {
-      Thread thread = new Thread(runnable, name);
-      thread.setDaemon(false);
-      return thread;
-    };
+  @FunctionalInterface
+  interface ClientFactory {
+    MqttAsyncClient create(String url, String clientId) throws MqttException;
   }
 }

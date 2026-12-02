@@ -5,10 +5,6 @@ import io.mapsmessaging.tools.mavlink.replay.MavlinkPacketReader;
 import io.mapsmessaging.tools.mavlink.replay.ReplayFormat;
 import io.mapsmessaging.tools.mavlink.replay.ReplayTimeline;
 import io.mapsmessaging.tools.mavlink.replay.TimedReplayFrame;
-import picocli.CommandLine;
-import picocli.CommandLine.Command;
-import picocli.CommandLine.Option;
-
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
@@ -20,16 +16,22 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
+import picocli.CommandLine;
+import picocli.CommandLine.Command;
+import picocli.CommandLine.Option;
 
 @Command(
     name = "maps-mavlink-replay",
     mixinStandardHelpOptions = true,
-    description = "Replay MAVLink TLOG, MUDP, legacy DAT, or raw captures to UDP"
-)
+    description = "Replay MAVLink TLOG, MUDP, legacy DAT, or raw captures to UDP")
 public class MavlinkReplayMain implements Callable<Integer> {
 
-  @Option(names = {"-i", "--input"}, required = true, arity = "1..*", paramLabel = "FILE")
-  private List<Path> inputPaths = new ArrayList<>();
+  @Option(
+      names = {"-i", "--input"},
+      required = true,
+      arity = "1..*",
+      paramLabel = "FILE")
+  private final List<Path> inputPaths = new ArrayList<>();
 
   @Option(names = "--target-address", required = true, paramLabel = "ADDRESS")
   private String targetAddress;
@@ -46,28 +48,36 @@ public class MavlinkReplayMain implements Callable<Integer> {
   @Option(names = "--loop")
   private boolean loop;
 
-  @Option(names = "--start-offset", defaultValue = "0", converter = TimeOffsetConverter.class, paramLabel = "OFFSET")
+  @Option(
+      names = "--start-offset",
+      defaultValue = "0",
+      converter = TimeOffsetConverter.class,
+      paramLabel = "OFFSET")
   private Duration startOffset;
 
   @Option(names = "--end-offset", converter = TimeOffsetConverter.class, paramLabel = "OFFSET")
   private Duration endOffset;
 
-  @Option(names = "--raw-delay", defaultValue = "0ms", converter = TimeOffsetConverter.class, paramLabel = "OFFSET")
+  @Option(
+      names = "--raw-delay",
+      defaultValue = "0ms",
+      converter = TimeOffsetConverter.class,
+      paramLabel = "OFFSET")
   private Duration rawDelay;
 
   @Option(names = "--system-id", split = ",", paramLabel = "ID")
-  private Set<Integer> systemIds = new LinkedHashSet<>();
+  private final Set<Integer> systemIds = new LinkedHashSet<>();
 
   @Option(names = "--component-id", split = ",", paramLabel = "ID")
-  private Set<Integer> componentIds = new LinkedHashSet<>();
+  private final Set<Integer> componentIds = new LinkedHashSet<>();
 
   @Option(names = "--message-id", split = ",", paramLabel = "ID")
-  private Set<Integer> messageIds = new LinkedHashSet<>();
+  private final Set<Integer> messageIds = new LinkedHashSet<>();
 
   @Option(names = "--verbose")
   private boolean verbose;
 
-  public static void main(String[] arguments) {
+  static void main(String[] arguments) {
     System.exit(new CommandLine(new MavlinkReplayMain()).execute(arguments));
   }
 
@@ -81,7 +91,8 @@ public class MavlinkReplayMain implements Callable<Integer> {
 
     try (DatagramSocket datagramSocket = new DatagramSocket()) {
       do {
-        long sent = replayOnce(datagramSocket, destinationAddress, mavlinkFilter, mavlinkPacketReader);
+        long sent =
+            replayOnce(datagramSocket, destinationAddress, mavlinkFilter, mavlinkPacketReader);
         if (sent == 0) {
           System.err.println("No matching MAVLink frames were replayed");
           return 1;
@@ -96,14 +107,15 @@ public class MavlinkReplayMain implements Callable<Integer> {
       DatagramSocket datagramSocket,
       InetAddress destinationAddress,
       MavlinkFilter mavlinkFilter,
-      MavlinkPacketReader mavlinkPacketReader
-  ) throws Exception {
+      MavlinkPacketReader mavlinkPacketReader)
+      throws Exception {
     long startNanos = startOffset.toNanos();
     long endNanos = endOffset == null ? Long.MAX_VALUE : endOffset.toNanos();
     long previousTimelineNanos = startNanos;
     long sent = 0;
 
-    try (ReplayTimeline replayTimeline = new ReplayTimeline(inputPaths, replayFormat, rawDelay.toNanos())) {
+    try (ReplayTimeline replayTimeline =
+        new ReplayTimeline(inputPaths, replayFormat, rawDelay.toNanos())) {
       TimedReplayFrame timedReplayFrame;
       while ((timedReplayFrame = replayTimeline.nextFrame()) != null) {
         long timelineNanos = timedReplayFrame.timelineNanos();
@@ -115,13 +127,15 @@ public class MavlinkReplayMain implements Callable<Integer> {
         }
 
         byte[] packetData = timedReplayFrame.replayFrame().packetData();
-        MavlinkPacketInfo packetInfo = mavlinkFilter.isActive() || verbose ? mavlinkPacketReader.inspect(packetData) : null;
+        MavlinkPacketInfo packetInfo =
+            mavlinkFilter.isActive() || verbose ? mavlinkPacketReader.inspect(packetData) : null;
         if (mavlinkFilter.isActive() && !mavlinkFilter.matches(packetInfo)) {
           continue;
         }
 
         sleepScaled(Math.max(0, timelineNanos - previousTimelineNanos));
-        DatagramPacket datagramPacket = new DatagramPacket(packetData, packetData.length, destinationAddress, targetPort);
+        DatagramPacket datagramPacket =
+            new DatagramPacket(packetData, packetData.length, destinationAddress, targetPort);
         datagramSocket.send(datagramPacket);
         previousTimelineNanos = timelineNanos;
         sent++;
@@ -136,13 +150,14 @@ public class MavlinkReplayMain implements Callable<Integer> {
               packetInfo.systemId(),
               packetInfo.componentId(),
               packetInfo.messageId(),
-              packetData.length
-          );
+              packetData.length);
         }
       }
     }
 
-    System.out.printf("Replayed %d MAVLink frames to %s:%d%n", sent, destinationAddress.getHostAddress(), targetPort);
+    System.out.printf(
+        "Replayed %d MAVLink frames to %s:%d%n",
+        sent, destinationAddress.getHostAddress(), targetPort);
     return sent;
   }
 
@@ -155,13 +170,16 @@ public class MavlinkReplayMain implements Callable<Integer> {
 
   private void validateArguments() {
     if (targetPort < 1 || targetPort > 65535) {
-      throw new CommandLine.ParameterException(new CommandLine(this), "Target port must be between 1 and 65535");
+      throw new CommandLine.ParameterException(
+          new CommandLine(this), "Target port must be between 1 and 65535");
     }
     if (!Double.isFinite(speed) || speed <= 0) {
-      throw new CommandLine.ParameterException(new CommandLine(this), "Speed must be greater than zero");
+      throw new CommandLine.ParameterException(
+          new CommandLine(this), "Speed must be greater than zero");
     }
     if (endOffset != null && endOffset.compareTo(startOffset) < 0) {
-      throw new CommandLine.ParameterException(new CommandLine(this), "End offset must not be before start offset");
+      throw new CommandLine.ParameterException(
+          new CommandLine(this), "End offset must not be before start offset");
     }
   }
 }

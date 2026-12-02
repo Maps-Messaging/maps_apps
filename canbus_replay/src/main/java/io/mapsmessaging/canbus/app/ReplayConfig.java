@@ -3,7 +3,8 @@ package io.mapsmessaging.canbus.app;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-public record ReplayConfig(Path directory, String interfaceName, boolean loop, double speed, long maxWaitMillis) {
+public record ReplayConfig(
+    Path directory, String interfaceName, boolean loop, double speed, long maxWaitMillis) {
 
   public static ReplayConfig parse(String[] args) {
     Path directory = null;
@@ -71,7 +72,8 @@ public record ReplayConfig(Path directory, String interfaceName, boolean loop, d
   }
 
   private static void printUsage() {
-    System.out.println("""
+    System.out.println(
+        """
         Usage:
           java -jar canbus-replay.jar --dir <directory> --interface <can-interface> [--loop] [--speed <factor>] [--max-wait-ms <millis>]
 

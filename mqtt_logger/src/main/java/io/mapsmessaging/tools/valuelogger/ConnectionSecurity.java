@@ -42,8 +42,7 @@ import javax.net.ssl.TrustManagerFactory;
  */
 final class ConnectionSecurity {
 
-  private ConnectionSecurity() {
-  }
+  private ConnectionSecurity() {}
 
   static char[] readSecret(String file) throws IOException {
     String secret = Files.readString(Path.of(file), StandardCharsets.UTF_8);

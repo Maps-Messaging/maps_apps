@@ -38,15 +38,6 @@ public class ByteSizeFormatter implements Formatter {
     this.prepend = prepend;
   }
 
-  @Override
-  public String format(Object value) {
-    if (value instanceof Number) {
-      long val = ((Number) value).longValue();
-      return pad(formatSize(val), len, prepend);
-    }
-    return null;
-  }
-
   public static String formatSize(long bytes) {
     if (bytes >= TB) {
       return String.format("%.1f TB", bytes / (double) TB);
@@ -59,5 +50,14 @@ public class ByteSizeFormatter implements Formatter {
     } else {
       return "" + bytes;
     }
+  }
+
+  @Override
+  public String format(Object value) {
+    if (value instanceof Number) {
+      long val = ((Number) value).longValue();
+      return pad(formatSize(val), len, prepend);
+    }
+    return null;
   }
 }

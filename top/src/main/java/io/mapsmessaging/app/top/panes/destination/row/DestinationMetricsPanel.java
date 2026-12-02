@@ -30,22 +30,15 @@ public class DestinationMetricsPanel extends DestinationStatusUpdate {
 
   private final Formatter unitFormatter;
 
-  protected DestinationMetricsPanel(int row, int col, TextGraphics labelText, TextGraphics valueText) {
+  protected DestinationMetricsPanel(
+      int row, int col, TextGraphics labelText, TextGraphics valueText) {
     super(row, col, "", labelText, valueText, new StringFormatter(40, true));
     unitFormatter = new DecimalSizeFormatter(4, true, false);
   }
 
   @Override
   public void update(DestinationDTO statusMessage) {
-    StringBuilder value = new StringBuilder();
-    value.append(unitFormatter.format(statusMessage.getPublishedMessages())).append(" ");
-    value.append(unitFormatter.format(statusMessage.getDeliveredMessages())).append(" ");
-    value.append(unitFormatter.format(statusMessage.getStoredMessages())).append(" ");
-    value.append(unitFormatter.format(statusMessage.getNoInterestMessages())).append(" ");
-    value.append(unitFormatter.format(statusMessage.getPendingMessages())).append(" ");
-    value.append(unitFormatter.format(statusMessage.getRetrievedMessages())).append(" ");
-    value.append(unitFormatter.format(statusMessage.getExpiredMessages())).append(" ");
-    value.append(unitFormatter.format(statusMessage.getDelayedMessages())).append(" ");
-    panel.update(value.toString());
+    String value = unitFormatter.format(statusMessage.getPublishedMessages()) + " " + unitFormatter.format(statusMessage.getDeliveredMessages()) + " " + unitFormatter.format(statusMessage.getStoredMessages()) + " " + unitFormatter.format(statusMessage.getNoInterestMessages()) + " " + unitFormatter.format(statusMessage.getPendingMessages()) + " " + unitFormatter.format(statusMessage.getRetrievedMessages()) + " " + unitFormatter.format(statusMessage.getExpiredMessages()) + " " + unitFormatter.format(statusMessage.getDelayedMessages()) + " ";
+    panel.update(value);
   }
 }

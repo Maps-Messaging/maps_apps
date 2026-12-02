@@ -30,10 +30,10 @@ import java.util.Set;
 /**
  * Creates log directories and files with owner/group-only permissions.
  *
- * <p>Log records carry full message payloads, so they must not be world-readable regardless of
- * the process umask. Permissions are applied only when a path is created; existing paths are left
- * as the operator configured them. On file systems without POSIX permissions the platform
- * defaults apply.
+ * <p>Log records carry full message payloads, so they must not be world-readable regardless of the
+ * process umask. Permissions are applied only when a path is created; existing paths are left as
+ * the operator configured them. On file systems without POSIX permissions the platform defaults
+ * apply.
  */
 final class LogFiles {
 
@@ -42,8 +42,7 @@ final class LogFiles {
   static final Set<PosixFilePermission> FILE_PERMISSIONS =
       PosixFilePermissions.fromString("rw-r-----");
 
-  private LogFiles() {
-  }
+  private LogFiles() {}
 
   static void createDirectories(Path directory) throws IOException {
     if (Files.isDirectory(directory)) {

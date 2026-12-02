@@ -22,7 +22,6 @@ package io.mapsmessaging.app.top.panes.server;
 import com.googlecode.lanterna.graphics.TextGraphics;
 import io.mapsmessaging.app.top.formatters.StringFormatter;
 import io.mapsmessaging.dto.rest.ServerInfoDTO;
-
 import java.time.LocalDateTime;
 
 public class ServerNamePanel extends ServerDetailsUpdate {
@@ -34,7 +33,13 @@ public class ServerNamePanel extends ServerDetailsUpdate {
   @Override
   public void update(ServerInfoDTO statusMessage) {
     LocalDateTime dateTime = LocalDateTime.now();
-    String value = String.format("%02d:%02d:%02d Server:%s", dateTime.getHour(), dateTime.getMinute(), dateTime.getSecond(), statusMessage.getServerName());
+    String value =
+        String.format(
+            "%02d:%02d:%02d Server:%s",
+            dateTime.getHour(),
+            dateTime.getMinute(),
+            dateTime.getSecond(),
+            statusMessage.getServerName());
     panel.update(value);
   }
 }

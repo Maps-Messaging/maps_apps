@@ -20,7 +20,6 @@
 package io.mapsmessaging.app.top.network;
 
 import com.google.gson.*;
-
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpRequest;
@@ -48,13 +47,14 @@ public abstract class RestApiConnection {
 
     String cookieHeader = manager.buildCookieHeader();
 
-    HttpRequest request = HttpRequest.newBuilder()
-        .uri(URI.create(fullUrl))
-        .timeout(Duration.ofSeconds(15))
-        .header("Accept", "application/json")
-        .header("Cookie", cookieHeader)
-        .GET()
-        .build();
+    HttpRequest request =
+        HttpRequest.newBuilder()
+            .uri(URI.create(fullUrl))
+            .timeout(Duration.ofSeconds(15))
+            .header("Accept", "application/json")
+            .header("Cookie", cookieHeader)
+            .GET()
+            .build();
 
     HttpResponse<String> response = send(manager, request);
 
@@ -90,9 +90,12 @@ public abstract class RestApiConnection {
     return JsonParser.parseString(trimmed);
   }
 
-  private HttpResponse<String> send(RestRequestManager manager, HttpRequest request) throws IOException {
+  private HttpResponse<String> send(RestRequestManager manager, HttpRequest request)
+      throws IOException {
     try {
-      return manager.getClient().send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+      return manager
+          .getClient()
+          .send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       throw new IOException("HTTP request interrupted", e);
@@ -108,6 +111,4 @@ public abstract class RestApiConnection {
     }
     return baseUrl + path;
   }
-
-
 }

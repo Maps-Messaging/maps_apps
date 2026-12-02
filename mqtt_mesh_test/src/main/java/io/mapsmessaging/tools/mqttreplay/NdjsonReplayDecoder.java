@@ -8,8 +8,7 @@ import java.time.Instant;
 import java.util.Base64;
 
 final class NdjsonReplayDecoder {
-  private NdjsonReplayDecoder() {
-  }
+  private NdjsonReplayDecoder() {}
 
   static ReplayEvent decode(String line, Integer qosOverride) {
     return decode(line, qosOverride, RetainMode.ORIGINAL);
@@ -22,7 +21,8 @@ final class NdjsonReplayDecoder {
     }
     String topic = record.get("topic").getAsString();
     if (topic.indexOf('+') >= 0 || topic.indexOf('#') >= 0) {
-      throw new IllegalArgumentException("Invalid MQTT PUBLISH topic (wildcards are not allowed): " + topic);
+      throw new IllegalArgumentException(
+          "Invalid MQTT PUBLISH topic (wildcards are not allowed): " + topic);
     }
     Instant timestamp;
     if (present(record, "receivedTimestamp")) {
@@ -31,7 +31,8 @@ final class NdjsonReplayDecoder {
       timestamp = Instant.parse(record.get("serverTimestamp").getAsString());
     } else if (present(record, "serverTimeMs")) {
       timestamp = Instant.ofEpochMilli(record.get("serverTimeMs").getAsLong());
-    } else if (record.has("meta") && record.get("meta").isJsonObject()
+    } else if (record.has("meta")
+        && record.get("meta").isJsonObject()
         && present(record.getAsJsonObject("meta"), "time_ms")) {
       timestamp = Instant.ofEpochMilli(record.getAsJsonObject("meta").get("time_ms").getAsLong());
     } else if (present(record, "timestamp")) {
@@ -48,19 +49,26 @@ final class NdjsonReplayDecoder {
         throw new IllegalArgumentException("Missing payload");
       }
       JsonElement payload = record.get("payload");
-      bytes = (payload.isJsonPrimitive() && payload.getAsJsonPrimitive().isString()
-          ? payload.getAsString() : payload.toString()).getBytes(StandardCharsets.UTF_8);
+      bytes =
+          (payload.isJsonPrimitive() && payload.getAsJsonPrimitive().isString()
+                  ? payload.getAsString()
+                  : payload.toString())
+              .getBytes(StandardCharsets.UTF_8);
     }
 
     int qos = 0;
     if (present(record, "qualityOfService") || present(record, "qos")) {
-      String value = record.get(present(record, "qualityOfService") ? "qualityOfService" : "qos").getAsString();
-      qos = switch (value) {
-        case "AT_MOST_ONCE" -> 0;
-        case "AT_LEAST_ONCE" -> 1;
-        case "EXACTLY_ONCE" -> 2;
-        default -> Integer.parseInt(value);
-      };
+      String value =
+          record
+              .get(present(record, "qualityOfService") ? "qualityOfService" : "qos")
+              .getAsString();
+      qos =
+          switch (value) {
+            case "AT_MOST_ONCE" -> 0;
+            case "AT_LEAST_ONCE" -> 1;
+            case "EXACTLY_ONCE" -> 2;
+            default -> Integer.parseInt(value);
+          };
     }
     if (qos < 0 || qos > 2) {
       throw new IllegalArgumentException("Invalid QoS");
@@ -71,12 +79,15 @@ final class NdjsonReplayDecoder {
       }
       qos = qosOverride;
     }
-    boolean retain = switch (retainMode) {
-      case ORIGINAL -> present(record, "retain") ? record.get("retain").getAsBoolean()
-          : present(record, "retained") && record.get("retained").getAsBoolean();
-      case FALSE -> false;
-      case TRUE -> true;
-    };
+    boolean retain =
+        switch (retainMode) {
+          case ORIGINAL ->
+              present(record, "retain")
+                  ? record.get("retain").getAsBoolean()
+                  : present(record, "retained") && record.get("retained").getAsBoolean();
+          case FALSE -> false;
+          case TRUE -> true;
+        };
     return new ReplayEvent(timestamp, topic, bytes, qos, retain);
   }
 

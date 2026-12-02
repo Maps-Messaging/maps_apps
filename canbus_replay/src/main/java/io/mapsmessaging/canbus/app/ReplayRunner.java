@@ -1,7 +1,6 @@
 package io.mapsmessaging.canbus.app;
 
 import io.mapsmessaging.canbus.device.SocketCanDevice;
-
 import java.io.IOException;
 import java.time.Duration;
 import java.util.List;

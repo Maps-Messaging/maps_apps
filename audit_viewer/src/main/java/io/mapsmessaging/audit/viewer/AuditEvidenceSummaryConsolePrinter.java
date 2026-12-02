@@ -24,12 +24,14 @@ public class AuditEvidenceSummaryConsolePrinter {
   }
 
   public void print(List<AuditRecordView> records) {
-    Map<String, List<AuditRecordView>> byTask = records.stream()
-        .filter(record -> !evidenceResolver.taskId(record).isBlank())
-        .collect(java.util.stream.Collectors.groupingBy(
-            evidenceResolver::taskId,
-            LinkedHashMap::new,
-            java.util.stream.Collectors.toList()));
+    Map<String, List<AuditRecordView>> byTask =
+        records.stream()
+            .filter(record -> !evidenceResolver.taskId(record).isBlank())
+            .collect(
+                java.util.stream.Collectors.groupingBy(
+                    evidenceResolver::taskId,
+                    LinkedHashMap::new,
+                    java.util.stream.Collectors.toList()));
 
     if (byTask.isEmpty()) {
       printGroup("(unidentified)", records);
@@ -42,17 +44,20 @@ public class AuditEvidenceSummaryConsolePrinter {
   }
 
   private void printGroup(String taskId, List<AuditRecordView> records) {
-    long validRecords = records.stream()
-        .filter(record -> record.getStatus() == AuditRecordVerificationStatus.VALID)
-        .count();
+    long validRecords =
+        records.stream()
+            .filter(record -> record.getStatus() == AuditRecordVerificationStatus.VALID)
+            .count();
 
-    List<AuditPayloadEvidence> payloads = records.stream()
-        .flatMap(record -> evidenceResolver.resolvePayloads(record).stream())
-        .toList();
+    List<AuditPayloadEvidence> payloads =
+        records.stream()
+            .flatMap(record -> evidenceResolver.resolvePayloads(record).stream())
+            .toList();
 
     long validPayloads = payloads.stream().filter(AuditPayloadEvidence::sha256Valid).count();
 
-    System.out.println("================================================================================");
+    System.out.println(
+        "================================================================================");
     System.out.println("Task:                 " + taskId);
     System.out.println("Audit records:        " + records.size());
     System.out.println("Journal valid:        " + validRecords + "/" + records.size());
@@ -61,7 +66,8 @@ public class AuditEvidenceSummaryConsolePrinter {
 
     if (!"(unidentified)".equals(taskId)) {
       try {
-        System.out.println("Indexed evidence:     " + evidenceResolver.readIndexedTaskEvidence(taskId).size());
+        System.out.println(
+            "Indexed evidence:     " + evidenceResolver.readIndexedTaskEvidence(taskId).size());
       } catch (IOException exception) {
         System.out.println("Indexed evidence:     ERROR " + exception.getMessage());
       }
@@ -72,11 +78,7 @@ public class AuditEvidenceSummaryConsolePrinter {
     for (AuditRecordView record : records) {
       System.out.printf(
           "  %-30s %-26s %-10s integrity=%s%n",
-          record.getTimestamp(),
-          record.getAction(),
-          record.getOutcome(),
-          record.getStatus()
-      );
+          record.getTimestamp(), record.getAction(), record.getOutcome(), record.getStatus());
     }
   }
 }

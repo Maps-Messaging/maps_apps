@@ -22,14 +22,17 @@ final class InputFileResolver {
     }
 
     try (Stream<Path> paths = Files.walk(input)) {
-      List<Path> files = paths
-          .filter(Files::isRegularFile)
-          .filter(this::isNdjsonFile)
-          .map(path -> path.toAbsolutePath().normalize())
-          .sorted(Comparator.naturalOrder())
-          .toList();
+      List<Path> files =
+          paths
+              .filter(Files::isRegularFile)
+              .filter(this::isNdjsonFile)
+              .map(path -> path.toAbsolutePath().normalize())
+              .sorted(Comparator.naturalOrder())
+              .toList();
       if (files.isEmpty()) {
-        throw new IOException("Directory contains no .ndjson, .jsonl, .json or gzip-compressed equivalents: " + input);
+        throw new IOException(
+            "Directory contains no .ndjson, .jsonl, .json or gzip-compressed equivalents: "
+                + input);
       }
       return files;
     }

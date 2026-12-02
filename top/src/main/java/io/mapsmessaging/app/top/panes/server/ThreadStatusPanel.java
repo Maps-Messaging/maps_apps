@@ -23,7 +23,6 @@ import com.googlecode.lanterna.graphics.TextGraphics;
 import io.mapsmessaging.app.top.formatters.StringFormatter;
 import io.mapsmessaging.app.top.panels.Panel;
 import io.mapsmessaging.dto.rest.ServerInfoDTO;
-
 import java.util.Map;
 
 public class ThreadStatusPanel extends ServerDetailsUpdate {
@@ -54,7 +53,8 @@ public class ThreadStatusPanel extends ServerDetailsUpdate {
 
   private static class ThreadStatePanel extends Panel {
 
-    protected ThreadStatePanel(int row, int column, String label, TextGraphics labelText, TextGraphics valueText) {
+    protected ThreadStatePanel(
+        int row, int column, String label, TextGraphics labelText, TextGraphics valueText) {
       super(row, column, label, labelText, valueText);
     }
 
@@ -63,5 +63,4 @@ public class ThreadStatusPanel extends ServerDetailsUpdate {
       draw(object.toString());
     }
   }
-
 }
