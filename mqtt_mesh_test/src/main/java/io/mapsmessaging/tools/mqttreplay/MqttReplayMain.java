@@ -1,10 +1,16 @@
 package io.mapsmessaging.tools.mqttreplay;
 
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
 public final class MqttReplayMain {
+  private static final Logger PAHO_CLIENT_STATE_LOGGER = Logger.getLogger("org.eclipse.paho.mqttv5.client.internal.ClientState");
+
   private MqttReplayMain() {
   }
 
   public static void main(String[] args) {
+    PAHO_CLIENT_STATE_LOGGER.setLevel(Level.WARNING);
     try {
       ReplayOptions options = ReplayOptions.parse(args);
       if (options.extractMissing() != null) {
