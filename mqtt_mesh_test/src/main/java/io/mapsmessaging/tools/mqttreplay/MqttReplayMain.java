@@ -27,6 +27,10 @@ public final class MqttReplayMain {
     }
   }
 
+  static int mixedQos(long eventIndex) {
+    return (int) (eventIndex % 3);
+  }
+
   static void replay(ReplayOptions options) throws Exception {
     System.out.println("MQTT protocol version: " + options.mqttVersion());
     System.out.println("RETAIN mode: " + options.retainMode().name().toLowerCase(java.util.Locale.ROOT));
@@ -49,7 +53,7 @@ public final class MqttReplayMain {
       long lastReportNanos = System.nanoTime();
       ReplayEvent event;
       while ((event = reader.next()) != null) {
-        if (options.qosMixed()) event = new ReplayEvent(event.timestamp(), event.topic(), event.payload(), (int) (count % 3), event.retain());
+        if (options.qosMixed()) event = new ReplayEvent(event.timestamp(), event.topic(), event.payload(), mixedQos(count), event.retain());
         scheduler.await(event.timestamp());
         validation.submitted(event);
         publisher.publish(event);
