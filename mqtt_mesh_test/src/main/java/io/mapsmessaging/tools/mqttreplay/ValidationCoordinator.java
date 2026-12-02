@@ -24,6 +24,32 @@ final class ValidationCoordinator implements AutoCloseable {
   private final Map<String, Long> behindSince = new HashMap<>();
   private final Map<String, Boolean> degraded = new HashMap<>();
   private long lastProgress = System.nanoTime();
+  private final java.util.concurrent.ConcurrentHashMap<QosKey, Long> qosPending = new java.util.concurrent.ConcurrentHashMap<>();
+  private final java.util.concurrent.atomic.LongAdder[] qosPublished = {new java.util.concurrent.atomic.LongAdder(), new java.util.concurrent.atomic.LongAdder(), new java.util.concurrent.atomic.LongAdder()};
+  private final java.util.concurrent.atomic.LongAdder[] qosReceived = {new java.util.concurrent.atomic.LongAdder(), new java.util.concurrent.atomic.LongAdder(), new java.util.concurrent.atomic.LongAdder()};
+  private record QosKey(String observer, MessageKey message, int qos) {}
+
+  private void receivedQos(MqttObservationClient.ReceivedQosEvent event) {
+    qosReceived[event.qos()].increment();
+    QosKey key = new QosKey(event.observer(), MessageKey.of(event.topic(), event.payload()), event.qos());
+    qosPending.compute(key, (ignored, value) -> {
+      long next = (value == null ? 0 : value) - 1;
+      return next == 0 ? null : next;
+    });
+  }
+
+  private void reportQos() {
+    if (!options.qosMixed()) return;
+    long missing = 0, unexpected = 0;
+    for (long value : qosPending.values()) {
+      missing += Math.max(0, value);
+      unexpected += Math.max(0, -value);
+    }
+    System.out.printf("Mixed QoS observed: published 0=%,d 1=%,d 2=%,d; received 0=%,d 1=%,d 2=%,d; missing=%,d unexpected=%,d%n",
+        qosPublished[0].sum(), qosPublished[1].sum(), qosPublished[2].sum(),
+        qosReceived[0].sum(), qosReceived[1].sum(), qosReceived[2].sum(), missing, unexpected);
+    if (missing != 0 || unexpected != 0) throw new IllegalStateException("Mixed QoS delivery mismatch: missing=" + missing + ", unexpected=" + unexpected);
+  }
 
   ValidationCoordinator(ReplayOptions options, Map<String, Long> counts) {
     this.options = options;
@@ -82,7 +108,7 @@ final class ValidationCoordinator implements AutoCloseable {
     for (int index = 0; index < names.size(); index++) {
       int broker = index / assignments.size();
       List<String> filters = assignments.get(index % assignments.size()).values();
-      MqttObservationClient client = new MqttObservationClient(names.get(index), options.observeUrls().get(broker), engine, options.mqttVersion());
+      MqttObservationClient client = new MqttObservationClient(names.get(index), options.observeUrls().get(broker), engine, options.mqttVersion(), options.qosMixed(), options.qosMixed() ? this::receivedQos : null);
       clients.add(client);
       client.start(filters);
       System.out.printf("Subscriber %s connected to %s (MQTT %s), subscribed to %d filters%n",
@@ -140,6 +166,17 @@ final class ValidationCoordinator implements AutoCloseable {
       throw new IllegalStateException("Replay topic absent from subscription plan: " + event.topic());
     }
     engine.published(event.topic(), event.payload(), targets);
+    if (options.qosMixed()) {
+      qosPublished[event.qos()].increment();
+      MessageKey message = MessageKey.of(event.topic(), event.payload());
+      for (String target : targets) {
+        QosKey key = new QosKey(target, message, event.qos());
+        qosPending.compute(key, (ignored, value) -> {
+          long next = (value == null ? 0 : value) + 1;
+          return next == 0 ? null : next;
+        });
+      }
+    }
   }
 
   ValidationReport finish() throws Exception {
@@ -152,6 +189,7 @@ final class ValidationCoordinator implements AutoCloseable {
       errors.put(names.get(i), client.failure() == null && !client.connected() ? "MQTT " + options.mqttVersion() + ": Disconnected" : client.failure());
     }
     ValidationReport individual = engine.snapshot(errors);
+    reportQos();
     if (diagnostic != null) diagnostic.finish(individual);
     if (options.verifyCounts()) {
       List<ReplayValidationEngine.CountVerification> checks = engine.verifyCounts();
