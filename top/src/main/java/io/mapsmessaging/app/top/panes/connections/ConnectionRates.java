@@ -34,7 +34,7 @@ final class ConnectionRates {
     }
   }
 
-  private record Sample(long age, long received, long sent, long time) {
+  private record Sample(long age, long received, long sent, long time, long receivedRate, long sentRate) {
   }
 
   private Map<Long, Sample> previous = new HashMap<>();
@@ -46,16 +46,27 @@ final class ConnectionRates {
       if (endpoint == null) {
         continue;
       }
-      Sample sample = new Sample(endpoint.getConnectedTimeMs(), endpoint.getTotalBytesRead(), endpoint.getTotalBytesWritten(), snapshot.sampleNanos());
+      long age = endpoint.getConnectedTimeMs();
+      long receivedBytes = endpoint.getTotalBytesRead();
+      long sentBytes = endpoint.getTotalBytesWritten();
       Sample prior = previous.get(endpoint.getId());
       long received = -1;
       long sent = -1;
-      if (prior != null && sample.age() > prior.age() && sample.time() > prior.time()) {
-        long elapsed = sample.time() - prior.time();
-        received = rate(prior.received(), sample.received(), elapsed);
-        sent = rate(prior.sent(), sample.sent(), elapsed);
+      if (prior != null && snapshot.sampleNanos() > prior.time() && age >= prior.age()
+          && receivedBytes >= prior.received() && sentBytes >= prior.sent()) {
+        if (age == prior.age() && receivedBytes == prior.received() && sentBytes == prior.sent()) {
+          // An identical server snapshot is not a new measurement.
+          current.put(endpoint.getId(), prior);
+          rows.add(new Row(endpoint, prior.receivedRate(), prior.sentRate()));
+          continue;
+        }
+        // Connection age is sampled on the server, so its delta excludes repeated cached responses.
+        // Fall back to local elapsed time if a fresh counter arrives with an unchanged age.
+        long elapsed = age > prior.age() ? (age - prior.age()) * 1_000_000L : snapshot.sampleNanos() - prior.time();
+        received = rate(prior.received(), receivedBytes, elapsed);
+        sent = rate(prior.sent(), sentBytes, elapsed);
       }
-      current.put(endpoint.getId(), sample);
+      current.put(endpoint.getId(), new Sample(age, receivedBytes, sentBytes, snapshot.sampleNanos(), received, sent));
       rows.add(new Row(endpoint, received, sent));
     }
     previous = current;

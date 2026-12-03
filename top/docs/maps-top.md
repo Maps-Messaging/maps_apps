@@ -18,7 +18,7 @@ Run `maps-top` with the connection and authentication options described by `maps
 
 The lower panel rotates automatically every ten seconds (after the initial three seconds). Press 1 for destinations, 2 for interfaces, 3 for connections, or 4 for throughput history. Selecting a panel holds it on screen. Space toggles automatic rotation; q quits.
 
-The connections panel estimates RX/TX bytes per second from successive cumulative counter samples. A dash indicates an unavailable rate (including the first sample or a counter reset). Cached REST responses can affect these estimates. Connection age and read/write idle times are displayed separately.
+The connections panel estimates RX/TX bytes per second from successive distinct server snapshots, using the change in server-reported connection age as the sample interval. Repeated cached snapshots retain the last measured rate; a dash indicates that a rate is not yet available. Rates describe the last measurement interval, not instantaneous traffic. Cumulative RX/TX bytes and connection age are displayed alongside the rates.
 
 The history panel retains the latest 60 REST samples for published and delivered events/sec and CPU percentage, even when another panel is selected. Published and delivered rates are calculated from successive cumulative counters using elapsed sample time and share a scale; CPU uses its own scale. The current value and scale are displayed next to each graph. The active panel is marked with brackets. Sampling follows the existing polling cycle, not a fixed real-time axis. No server changes are required.
 

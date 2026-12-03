@@ -59,27 +59,22 @@ public class ConnectionsPane extends PaneUpdate {
     for (int row = startRow; row < rows; row++) {
       text.putString(0, row, " ".repeat(columns));
     }
-    int nameWidth = Math.max(8, columns - 58);
-    String format = "%-" + nameWidth + "." + nameWidth + "s %-12.12s %10s %10s %6s %7s %7s";
-    write(header, startRow, String.format(format, "CONNECTION", "PROTOCOL", "RX B/s", "TX B/s", "Age", "RX idle", "TX idle"));
+    int nameWidth = Math.max(8, columns - 60);
+    String format = "%-" + nameWidth + "." + nameWidth + "s %-12.12s %9s %9s %9s %9s %6s";
+    write(header, startRow, String.format(format, "CONNECTION", "PROTOCOL", "RX B/s", "TX B/s", "Total RX", "Total TX", "Age"));
     int row = startRow + 1;
-    long now = System.currentTimeMillis();
     for (ConnectionRates.Row connection : connections) {
       if (row >= rows) {
         break;
       }
       EndPointSummaryDTO endpoint = connection.endpoint();
       String protocol = endpoint.getProtocolName() + " " + endpoint.getProtocolVersion();
-      write(text, row++, String.format(format, endpoint.getName(), protocol, formatRate(connection.receivedPerSecond()), formatRate(connection.sentPerSecond()), duration(endpoint.getConnectedTimeMs()), idle(now, endpoint.getLastRead()), idle(now, endpoint.getLastWrite())));
+      write(text, row++, String.format(format, endpoint.getName(), protocol, formatRate(connection.receivedPerSecond()), formatRate(connection.sentPerSecond()), ByteSizeFormatter.formatSize(endpoint.getTotalBytesRead()), ByteSizeFormatter.formatSize(endpoint.getTotalBytesWritten()), duration(endpoint.getConnectedTimeMs())));
     }
   }
 
   private String formatRate(long rate) {
     return rate < 0 ? "-" : ByteSizeFormatter.formatSize(rate);
-  }
-
-  private String idle(long now, long timestamp) {
-    return timestamp <= 0 || timestamp > now ? "-" : duration(now - timestamp);
   }
 
   private String duration(long millis) {
