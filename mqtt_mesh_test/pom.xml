@@ -13,10 +13,10 @@
   <name>MQTT Mesh Test</name>
   <dependencies>
     <dependency>
-      <groupId>org.eclipse.paho</groupId><artifactId>org.eclipse.paho.client.mqttv3</artifactId><version>1.2.5</version>
+      <groupId>org.geckoprojects.paho</groupId><artifactId>org.eclipse.paho.client.mqttv3</artifactId><version>1.3.0</version>
     </dependency>
     <dependency>
-      <groupId>org.eclipse.paho</groupId><artifactId>org.eclipse.paho.mqttv5.client</artifactId><version>1.2.5</version>
+      <groupId>org.geckoprojects.paho</groupId><artifactId>org.eclipse.paho.mqttv5.client</artifactId><version>1.3.0</version>
     </dependency>
     <dependency>
       <groupId>com.google.code.gson</groupId><artifactId>gson</artifactId>
