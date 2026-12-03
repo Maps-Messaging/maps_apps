@@ -78,13 +78,13 @@ public class InterfacesPane extends PaneUpdate {
               o1.getBytesReceived()
                   + o1.getBytesSent()
                   + o1.getMessagesSent()
-                  + o1.getTotalMessagesReceived()
+                  + o1.getMessagesReceived()
                   + o1.getConnections();
           float val2 =
               o2.getBytesReceived()
                   + o2.getBytesSent()
                   + o2.getMessagesSent()
-                  + o2.getTotalMessagesReceived()
+                  + o2.getMessagesReceived()
                   + o2.getConnections();
           return Float.compare(val2, val1);
         });
