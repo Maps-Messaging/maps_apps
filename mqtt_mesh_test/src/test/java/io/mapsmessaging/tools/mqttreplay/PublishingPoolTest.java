@@ -253,7 +253,8 @@ class PublishingPoolTest {
     assertEquals(1, options("--max-inflight", "1").maxInflight());
     assertThrows(IllegalArgumentException.class, () -> options("--max-inflight", "0"));
     assertThrows(IllegalArgumentException.class, () -> options("--max-inflight", "101"));
-    assertEquals(0, defaults.qos());
+    assertNull(defaults.qos());
+    assertEquals(0, options("--qos", "0").qos());
     assertFalse(defaults.sessionPerTopic());
     assertNull(defaults.sessionPrefix());
     ReplayOptions configured = options("--sessions", "8", "--queue-depth", "3", "--qos", "2");

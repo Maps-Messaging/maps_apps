@@ -13,13 +13,13 @@ class ReplayObserverOptionsTest {
   @TempDir Path directory;
 
   @Test
-  void defaultsTo1024TopicAliasesAndAcceptsLegalLimits() {
+  void defaultsTo10240TopicAliasesAndAcceptsLegalLimits() {
     assertEquals(
-        1024,
+        10240,
         ReplayOptions.parse(
                 new String[] {"--dir", directory.toString(), "--broker", "tcp://localhost:1883"})
             .topicAliasMaximum());
-    for (int maximum : new int[] {0, 1, 1024, 65535}) {
+    for (int maximum : new int[] {0, 1, 1024, 10240, 65535}) {
       assertEquals(
           maximum,
           ReplayOptions.parse(
