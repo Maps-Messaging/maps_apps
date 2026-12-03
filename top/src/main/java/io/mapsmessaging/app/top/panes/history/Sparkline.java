@@ -70,6 +70,6 @@ final class Sparkline {
         result.append(LEVELS.charAt(Math.max(0, index)));
       }
     }
-    return " ".repeat(Math.max(0, width - result.length())) + result;
+    return result + " ".repeat(Math.max(0, width - result.length()));
   }
 }

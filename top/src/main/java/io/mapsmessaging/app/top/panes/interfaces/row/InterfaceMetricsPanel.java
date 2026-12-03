@@ -43,7 +43,7 @@ public class InterfaceMetricsPanel extends InterfacesStatusUpdate {
 
   @Override
   public void update(InterfaceStatusDTO statusMessage) {
-    String value = connectionFormatter.format(statusMessage.getConnections()) + " " + connectionFormatter.format(statusMessage.getErrors()) + " " + unitFormatter.format(statusMessage.getTotalMessagesReceived()) + " " + unitFormatter.format(statusMessage.getMessagesSent()) + " " + bytesFormatter.format(statusMessage.getBytesReceived()) + "  " + bytesFormatter.format(statusMessage.getBytesSent()) + " ";
+    String value = connectionFormatter.format(statusMessage.getConnections()) + " " + connectionFormatter.format(statusMessage.getErrors()) + " " + unitFormatter.format(statusMessage.getMessagesReceived()) + " " + unitFormatter.format(statusMessage.getMessagesSent()) + " " + bytesFormatter.format(statusMessage.getBytesReceived()) + "  " + bytesFormatter.format(statusMessage.getBytesSent()) + " ";
     panel.update(value);
   }
 }

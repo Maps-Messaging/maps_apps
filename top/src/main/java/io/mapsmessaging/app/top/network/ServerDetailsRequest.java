@@ -20,7 +20,8 @@
 package io.mapsmessaging.app.top.network;
 
 import com.google.gson.JsonElement;
-import io.mapsmessaging.rest.responses.ServerStatisticsResponse;
+import com.google.gson.JsonParseException;
+import io.mapsmessaging.dto.rest.ServerStatisticsDTO;
 
 public class ServerDetailsRequest extends RestApiConnection {
 
@@ -30,8 +31,10 @@ public class ServerDetailsRequest extends RestApiConnection {
 
   @Override
   public Object parse(JsonElement jsonElement) {
-    ServerStatisticsResponse statisticsResponse =
-        gson.fromJson(jsonElement, ServerStatisticsResponse.class);
-    return statisticsResponse.getData();
+    JsonElement data = jsonElement.isJsonObject() && jsonElement.getAsJsonObject().has("data") ? jsonElement.getAsJsonObject().get("data") : jsonElement;
+    if (!data.isJsonObject() || !data.getAsJsonObject().has("totalPublishedMessages") || !data.getAsJsonObject().has("totalDeliveredMessages")) {
+      throw new JsonParseException("Expected server statistics");
+    }
+    return gson.fromJson(data, ServerStatisticsDTO.class);
   }
 }

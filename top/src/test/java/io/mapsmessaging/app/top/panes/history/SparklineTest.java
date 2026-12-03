@@ -44,7 +44,7 @@ class SparklineTest {
     assertEquals("   ", history.render(0, 3));
     history.add(0);
     history.add(Double.NaN);
-    assertEquals(" ▁ ", history.render(0, 3));
+    assertEquals("▁  ", history.render(0, 3));
     history.clear();
     assertEquals("   ", history.render(0, 3));
   }

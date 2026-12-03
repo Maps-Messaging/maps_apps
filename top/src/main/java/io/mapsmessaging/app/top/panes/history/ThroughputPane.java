@@ -40,6 +40,7 @@ public class ThroughputPane extends PaneUpdate {
   private final TextGraphics header;
   private long lastUptime = -1;
   private long maxHeap;
+  private final ThroughputRates rates = new ThroughputRates();
 
   public ThroughputPane(int startRow, int rows, int columns, TextGraphics text, TextGraphics header) {
     this.startRow = startRow;
@@ -52,14 +53,20 @@ public class ThroughputPane extends PaneUpdate {
   @Override
   public void update(Object message) {
     if (message instanceof ServerStatisticsDTO stats) {
-      published.add(stats.getPublishedPerSecond());
-      delivered.add(stats.getDeliveredPerSecond());
+      ThroughputRates.Sample sample = rates.update(stats.getTotalPublishedMessages(), stats.getTotalDeliveredMessages(), System.nanoTime());
+      if (sample.reset()) {
+        published.clear();
+        delivered.clear();
+      }
+      published.add(sample.published());
+      delivered.add(sample.delivered());
     } else if (message instanceof ServerInfoDTO info) {
       if (lastUptime >= 0 && info.getUptime() < lastUptime) {
         published.clear();
         delivered.clear();
         cpu.clear();
         heap.clear();
+        rates.clear();
       }
       lastUptime = info.getUptime();
       maxHeap = info.getMaxMemory();
@@ -90,10 +97,24 @@ public class ThroughputPane extends PaneUpdate {
     if (row >= rows) {
       return;
     }
-    String current = !Double.isFinite(history.latest()) ? "-" : bytes ? ByteSizeFormatter.formatSize((long) history.latest()) : String.format(Locale.ROOT, percent ? "%.1f%%" : "%,.0f", history.latest());
-    String prefix = String.format("%-12s %10s ", label, current);
-    int width = Math.max(0, Math.min(HISTORY_SIZE, columns - prefix.length()));
-    write(text, row, prefix + history.render(maximum, width));
+    String current = formatValue(history.latest(), bytes, percent);
+    if (bytes && maxHeap > 0 && Double.isFinite(history.latest())) {
+      current += String.format(Locale.ROOT, " (%.0f%%)", 100 * history.latest() / maxHeap);
+    }
+    String prefix = String.format("%-12s %19s ", label, current);
+    String scale = String.format(" %12s", formatValue(maximum, bytes, percent));
+    int width = Math.max(0, Math.min(HISTORY_SIZE, columns - prefix.length() - scale.length()));
+    write(text, row, prefix + history.render(maximum, width) + scale);
+  }
+
+  private String formatValue(double value, boolean bytes, boolean percent) {
+    if (!Double.isFinite(value)) {
+      return "-";
+    }
+    if (bytes) {
+      return ByteSizeFormatter.formatSize((long) value);
+    }
+    return String.format(Locale.ROOT, percent ? "%.1f%%" : "%,.0f", value);
   }
 
   private void write(TextGraphics graphics, int row, String value) {

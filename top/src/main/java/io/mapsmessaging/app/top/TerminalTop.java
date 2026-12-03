@@ -220,7 +220,11 @@ public class TerminalTop {
     if (rows <= 5) {
       return;
     }
-    String text = "1 Dest  2 Interfaces  3 Connections  4 History  SPACE " + (automatic ? "Auto" : "Hold") + "  q Quit";
+    String[] names = {"1 Dest", "2 Interfaces", "3 Connections", "4 History"};
+    for (int index = 0; index < names.length; index++) {
+      names[index] = index == idx ? "[" + names[index] + "]" : " " + names[index] + " ";
+    }
+    String text = String.join(" ", names) + "  SPACE " + (automatic ? "Auto" : "Hold") + "  q Quit";
     navigationText.putString(0, 5, text.substring(0, Math.min(columns, text.length())));
     if (text.length() < columns) {
       navigationText.putString(text.length(), 5, " ".repeat(columns - text.length()));
