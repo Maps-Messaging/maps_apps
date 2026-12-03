@@ -28,6 +28,10 @@ import com.googlecode.lanterna.terminal.DefaultTerminalFactory;
 import com.googlecode.lanterna.terminal.Terminal;
 import io.mapsmessaging.app.top.network.RestRequestManager;
 import io.mapsmessaging.app.top.panes.PaneUpdate;
+import io.mapsmessaging.app.top.panes.connections.ConnectionsPane;
+import io.mapsmessaging.app.top.panes.history.ThroughputPane;
+import io.mapsmessaging.rest.responses.DestinationResponse;
+import io.mapsmessaging.rest.responses.InterfaceStatusResponse;
 import io.mapsmessaging.app.top.panes.ServerDetailsPane;
 import io.mapsmessaging.app.top.panes.ServerStatusPane;
 import io.mapsmessaging.app.top.panes.destination.DestinationPane;
@@ -44,6 +48,14 @@ public class TerminalTop {
   private final ServerStatusPane serverStatusPane;
   private final DestinationPane destinationPane;
   private final InterfacesPane interfacesPane;
+  private final ConnectionsPane connectionsPane;
+  private final ThroughputPane throughputPane;
+  private final TextGraphics navigationText;
+  private final int rows;
+  private final int columns;
+  private Object lastDestinations;
+  private Object lastInterfaces;
+  private boolean automatic = true;
 
   private final Screen screen;
   private final AtomicBoolean runFlag;
@@ -64,7 +76,8 @@ public class TerminalTop {
     screen = new TerminalScreen(terminal);
     screen.startScreen();
     screen.clear();
-    int rows = terminal.getTerminalSize().getRows();
+    rows = terminal.getTerminalSize().getRows();
+    columns = terminal.getTerminalSize().getColumns();
     TextGraphics normalText = screen.newTextGraphics();
     TextGraphics boldText = screen.newTextGraphics();
     TextGraphics headerText = screen.newTextGraphics();
@@ -76,10 +89,12 @@ public class TerminalTop {
     serverStatusPane = new ServerStatusPane(normalText, boldText);
     destinationPane = new DestinationPane(6, rows, normalText, boldText, headerText);
     interfacesPane = new InterfacesPane(6, rows, normalText, boldText, headerText);
-    panels = new PaneUpdate[2];
-    panels[0] = destinationPane;
-    panels[1] = interfacesPane;
+    connectionsPane = new ConnectionsPane(6, rows, columns, normalText, headerText);
+    throughputPane = new ThroughputPane(6, rows, columns, normalText, headerText);
+    navigationText = normalText;
+    panels = new PaneUpdate[]{destinationPane, interfacesPane, connectionsPane, throughputPane};
     panels[0].enable();
+    drawNavigation();
     runLoop();
   }
 
@@ -92,6 +107,9 @@ public class TerminalTop {
     long nextUpdate = System.currentTimeMillis() + 60000;
     while (runFlag.get()) {
       nextUpdate = waitForSomething(nextUpdate);
+      if (!runFlag.get()) {
+        break;
+      }
       message = restConnection.getUpdate();
       if (message != null) {
         if (disconnected) {
@@ -100,8 +118,16 @@ public class TerminalTop {
         }
         serverDetailsPane.update(message);
         serverStatusPane.update(message);
+        if (message instanceof DestinationResponse) {
+          lastDestinations = message;
+        } else if (message instanceof InterfaceStatusResponse) {
+          lastInterfaces = message;
+        }
         destinationPane.update(message);
         interfacesPane.update(message);
+        connectionsPane.update(message);
+        throughputPane.update(message);
+        drawNavigation();
         screen.refresh();
         nextUpdate = System.currentTimeMillis() + 60000;
       }
@@ -119,11 +145,8 @@ public class TerminalTop {
       if (!runFlag.get()) {
         return 0;
       }
-      if (System.currentTimeMillis() > switchDisplay) {
-        panels[idx].disable();
-        idx = (idx + 1) % panels.length;
-        panels[idx].enable();
-        switchDisplay = System.currentTimeMillis() + 10000;
+      if (automatic && System.currentTimeMillis() > switchDisplay) {
+        selectPanel((idx + 1) % panels.length);
       }
       if (!restConnection.isConnected() && System.currentTimeMillis() > nextUpdate) {
         disconnectDisplay();
@@ -134,10 +157,23 @@ public class TerminalTop {
         KeyStroke keyStroke = screen.pollInput();
         if (keyStroke != null) {
           Character character = keyStroke.getCharacter();
-          if (character != null && character.equals('q')) {
-            runFlag.set(false);
-            System.exit(0);
-            return 0;
+          if (character != null) {
+            if (character == 'q') {
+              runFlag.set(false);
+              System.exit(0);
+              return 0;
+            }
+            if (character >= '1' && character <= '4') {
+              automatic = false;
+              selectPanel(character - '1');
+            } else if (character == ' ') {
+              automatic = !automatic;
+              switchDisplay = System.currentTimeMillis() + 10000;
+              if (!disconnected) {
+                drawNavigation();
+                screen.refresh();
+              }
+            }
           }
         }
       } catch (IOException e) {
@@ -148,6 +184,47 @@ public class TerminalTop {
       }
     }
     return nextUpdate;
+  }
+
+  private void selectPanel(int index) {
+    panels[idx].disable();
+    idx = index;
+    switchDisplay = System.currentTimeMillis() + 10000;
+    if (!disconnected) {
+      for (int row = 6; row < rows; row++) {
+        navigationText.putString(0, row, " ".repeat(columns));
+      }
+    }
+    panels[idx].enable();
+    if (disconnected) {
+      return;
+    }
+    if (idx == 0 && lastDestinations != null) {
+      destinationPane.update(lastDestinations);
+    } else if (idx == 1 && lastInterfaces != null) {
+      interfacesPane.update(lastInterfaces);
+    } else if (idx == 2) {
+      connectionsPane.render();
+    } else if (idx == 3) {
+      throughputPane.render();
+    }
+    drawNavigation();
+    try {
+      screen.refresh();
+    } catch (IOException e) {
+      // Preserve the existing handling of terminal refresh failures.
+    }
+  }
+
+  private void drawNavigation() {
+    if (rows <= 5) {
+      return;
+    }
+    String text = "1 Dest  2 Interfaces  3 Connections  4 History  SPACE " + (automatic ? "Auto" : "Hold") + "  q Quit";
+    navigationText.putString(0, 5, text.substring(0, Math.min(columns, text.length())));
+    if (text.length() < columns) {
+      navigationText.putString(text.length(), 5, " ".repeat(columns - text.length()));
+    }
   }
 
   public void disconnectDisplay() {

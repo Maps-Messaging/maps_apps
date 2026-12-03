@@ -13,3 +13,11 @@ man maps-top
 ## Use
 
 Run `maps-top` with the connection and authentication options described by `maps-top --help` and the installed manual page. The display is intended for interactive terminal use and can be used during development, field testing and operational diagnosis.
+
+## Panels and keyboard controls
+
+The lower panel rotates automatically every ten seconds (after the initial three seconds). Press 1 for destinations, 2 for interfaces, 3 for connections, or 4 for throughput history. Selecting a panel holds it on screen. Space toggles automatic rotation; q quits.
+
+The connections panel estimates RX/TX bytes per second from successive cumulative counter samples. A dash indicates an unavailable rate (including the first sample or a counter reset). Cached REST responses can affect these estimates. Connection age and read/write idle times are displayed separately.
+
+The history panel retains the latest 60 REST samples for published and delivered events/sec, CPU percentage and used heap, even when another panel is selected. Published and delivered sparklines share a scale; CPU and heap use their own scales. Sampling follows the existing polling cycle, not a fixed real-time axis. No server changes are required.

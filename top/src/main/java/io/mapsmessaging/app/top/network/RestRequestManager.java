@@ -77,6 +77,7 @@ public class RestRequestManager implements Runnable {
     requests.add(new ServerDetailsRequest(serverUrl));
     requests.add(new ServerInfoRequest(serverUrl));
     requests.add(new ServerInterfaceStatusRequest(serverUrl));
+    requests.add(new ServerConnectionsRequest(serverUrl));
     login();
     Thread t = new Thread(this);
     t.start();

@@ -16,7 +16,7 @@ The default server URL is
 The command authenticates through the Maps REST login endpoint and refreshes the displayed
 statistics while it remains connected.
 .PP
-The lower display alternates automatically between destination and interface information.
+The lower display rotates automatically between destinations, interfaces, connections, and throughput history.
 .SH ARGUMENTS
 .TP
 .I server-url
@@ -29,6 +29,12 @@ Maps REST API user name.
 .I password
 Maps REST API password.
 .SH KEYS
+.TP
+.B 1, 2, 3, 4
+Select destinations, interfaces, connections, or throughput history and hold the selected panel.
+.TP
+.B Space
+Toggle automatic panel rotation.
 .TP
 .B q
 Quit and restore the terminal.
