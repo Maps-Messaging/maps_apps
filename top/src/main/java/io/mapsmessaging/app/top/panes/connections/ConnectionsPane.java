@@ -59,7 +59,9 @@ public class ConnectionsPane extends PaneUpdate {
     for (int row = startRow; row < rows; row++) {
       text.putString(0, row, " ".repeat(columns));
     }
-    write(header, startRow, String.format("%-24s %-12s %10s %10s %8s %8s", "CONNECTION", "PROTOCOL", "RX B/s", "TX B/s", "AGE", "IDLE R/W"));
+    int nameWidth = Math.max(8, columns - 58);
+    String format = "%-" + nameWidth + "." + nameWidth + "s %-12.12s %10s %10s %6s %7s %7s";
+    write(header, startRow, String.format(format, "CONNECTION", "PROTOCOL", "RX B/s", "TX B/s", "Age", "RX idle", "TX idle"));
     int row = startRow + 1;
     long now = System.currentTimeMillis();
     for (ConnectionRates.Row connection : connections) {
@@ -68,8 +70,7 @@ public class ConnectionsPane extends PaneUpdate {
       }
       EndPointSummaryDTO endpoint = connection.endpoint();
       String protocol = endpoint.getProtocolName() + " " + endpoint.getProtocolVersion();
-      String idle = idle(now, endpoint.getLastRead()) + "/" + idle(now, endpoint.getLastWrite());
-      write(text, row++, String.format("%-24.24s %-12.12s %10s %10s %8s %8s", endpoint.getName(), protocol, formatRate(connection.receivedPerSecond()), formatRate(connection.sentPerSecond()), duration(endpoint.getConnectedTimeMs()), idle));
+      write(text, row++, String.format(format, endpoint.getName(), protocol, formatRate(connection.receivedPerSecond()), formatRate(connection.sentPerSecond()), duration(endpoint.getConnectedTimeMs()), idle(now, endpoint.getLastRead()), idle(now, endpoint.getLastWrite())));
     }
   }
 

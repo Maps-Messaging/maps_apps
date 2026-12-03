@@ -85,7 +85,8 @@ public class ThroughputPane extends PaneUpdate {
     for (int row = startRow; row < rows; row++) {
       text.putString(0, row, " ".repeat(columns));
     }
-    write(header, startRow, "THROUGHPUT HISTORY (last 60 samples, oldest to newest)");
+    int width = Math.max(0, Math.min(HISTORY_SIZE, columns - 46));
+    write(header, startRow, String.format("%-12s %19s ", "METRIC", "Current") + io.mapsmessaging.app.top.formatters.DisplayColumns.cell("History", width, false) + String.format(" %12s", "Scale"));
     double trafficMaximum = Math.max(published.maximum(), delivered.maximum());
     draw(startRow + 1, "Published/s", published, trafficMaximum, false, false);
     draw(startRow + 2, "Delivered/s", delivered, trafficMaximum, false, false);

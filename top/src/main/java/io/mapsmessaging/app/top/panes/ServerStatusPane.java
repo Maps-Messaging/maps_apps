@@ -19,38 +19,26 @@
 
 package io.mapsmessaging.app.top.panes;
 
-
 import com.googlecode.lanterna.graphics.TextGraphics;
-import io.mapsmessaging.app.top.panes.server.*;
+import io.mapsmessaging.app.top.formatters.ByteSizeFormatter;
+import io.mapsmessaging.app.top.formatters.DisplayColumns;
 import io.mapsmessaging.dto.rest.ServerStatisticsDTO;
-import java.util.ArrayList;
-import java.util.List;
 
 public class ServerStatusPane extends PaneUpdate {
 
-  private final List<ServerStatsUpdate> panes;
+  private final TextGraphics text;
 
   public ServerStatusPane(TextGraphics labelText, TextGraphics valueText) {
-    panes = new ArrayList<>();
-    panes.add(new TotalPublishedPanel(14, 3, labelText, valueText));
-    panes.add(new TotalSubscribedPanel(25, 3, labelText, valueText));
-    panes.add(new TotalNoInterestPanel(37, 3, labelText, valueText));
-    panes.add(new TotalDeliveredPanel(49, 3, labelText, valueText));
-    panes.add(new TotalRetreivedPanel(59, 3, labelText, valueText));
-
-    panes.add(new TotalPacketsReceivedPanel(0, 4, labelText, valueText));
-    panes.add(new TotalPacketsSentPanel(20, 4, labelText, valueText));
-    panes.add(new TotalBytesReceivedPanel(40, 4, labelText, valueText));
-    panes.add(new TotalBytesSentPanel(60, 4, labelText, valueText));
+    text = valueText;
   }
 
+  @Override
   public void update(Object obj) {
-    if (!(obj instanceof ServerStatisticsDTO statusMessage)) {
+    if (!(obj instanceof ServerStatisticsDTO stats)) {
       return;
     }
-    for (ServerStatsUpdate serverStatusUpdate : panes) {
-      serverStatusUpdate.update(statusMessage);
-    }
+    boolean wide = text.getSize().getColumns() >= 110;
+    DisplayColumns.line(text, 4, (wide ? "Totals: Published " : "Total: Pub ") + DisplayColumns.count(stats.getTotalPublishedMessages()) + (wide ? "  Delivered " : "  Del ") + DisplayColumns.count(stats.getTotalDeliveredMessages()) + (wide ? "  Subscribed " : "  Sub ") + DisplayColumns.count(stats.getTotalSubscribedMessages()) + "  No interest " + DisplayColumns.count(stats.getTotalNoInterestMessages()) + (wide ? "  Retrieved " : "  Ret ") + DisplayColumns.count(stats.getTotalRetrievedMessages()));
+    DisplayColumns.line(text, 5, "Packets RX " + DisplayColumns.count(stats.getPacketsReceived()) + "  TX " + DisplayColumns.count(stats.getPacketsSent()) + "  Bytes RX " + ByteSizeFormatter.formatSize(stats.getTotalReadBytes()) + "  TX " + ByteSizeFormatter.formatSize(stats.getTotalWriteBytes()));
   }
 }
-

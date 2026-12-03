@@ -21,16 +21,17 @@ package io.mapsmessaging.app.top.panes.interfaces;
 
 import com.googlecode.lanterna.graphics.TextGraphics;
 import io.mapsmessaging.app.top.panes.PaneUpdate;
-import io.mapsmessaging.app.top.panes.interfaces.row.InterfacesStatusRowPanel;
+import io.mapsmessaging.app.top.formatters.DisplayColumns;
+import io.mapsmessaging.app.top.formatters.ByteSizeFormatter;
 import io.mapsmessaging.dto.rest.interfaces.InterfaceStatusDTO;
 import io.mapsmessaging.rest.responses.InterfaceStatusResponse;
-import java.util.ArrayList;
 import java.util.List;
 
 public class InterfacesPane extends PaneUpdate {
 
   private final int startRow;
-  private final List<InterfacesStatusRowPanel> rowList;
+  private final int maxRows;
+  private final TextGraphics valueText;
   private final TextGraphics headerText;
   private final TextGraphics labelText;
 
@@ -40,14 +41,11 @@ public class InterfacesPane extends PaneUpdate {
       TextGraphics labelText,
       TextGraphics valueText,
       TextGraphics headerText) {
-    this.startRow = startRow + 1;
+    this.startRow = startRow;
+    this.maxRows = maxRows;
     this.headerText = headerText;
     this.labelText = labelText;
-
-    rowList = new ArrayList<>();
-    for (int x = 0; x < maxRows - this.startRow; x++) {
-      rowList.add(new InterfacesStatusRowPanel(this.startRow + x, labelText, valueText));
-    }
+    this.valueText = valueText;
   }
 
   @Override
@@ -56,18 +54,21 @@ public class InterfacesPane extends PaneUpdate {
     if (!(obj instanceof InterfaceStatusResponse statusMessage)) {
       return;
     }
-    clear(labelText, startRow - 1, startRow + rowList.size());
     List<InterfaceStatusDTO> statusList = statusMessage.getData();
-    sort(statusList); //  "12345678901234567890123456789012345"
-    headerText.putString(
-        0,
-        startRow - 1,
-        "        NAME                   |CONN|ERRS|PKTS IN |PKTS OUT|BYTES IN|BYTES OUT|");
-    int len = Math.min(rowList.size(), statusList.size());
-    for (int x = 0; x < len; x++) {
-      InterfaceStatusDTO status = statusList.get(x);
-      InterfacesStatusRowPanel statusRow = rowList.get(x);
-      statusRow.update(status);
+    sort(statusList);
+    int columns = labelText.getSize().getColumns();
+    int nameWidth = Math.max(8, columns - 54);
+    for (int row = startRow; row < maxRows; row++) {
+      DisplayColumns.line(labelText, row, "");
+    }
+    String format = "%-" + nameWidth + "s %5s %5s %9s %9s %10s %10s";
+    DisplayColumns.line(headerText, startRow, String.format(format, "INTERFACE", "Conn", "Err", "RX pkt/s", "TX pkt/s", "RX B/s", "TX B/s"));
+    int row = startRow + 1;
+    for (InterfaceStatusDTO status : statusList) {
+      if (row >= maxRows) {
+        break;
+      }
+      DisplayColumns.line(valueText, row++, String.format(format, DisplayColumns.cell(status.getInterfaceName(), nameWidth, false), DisplayColumns.count(status.getConnections()), DisplayColumns.count(status.getErrors()), DisplayColumns.count((long) status.getMessagesReceived()), DisplayColumns.count((long) status.getMessagesSent()), ByteSizeFormatter.formatSize((long) status.getBytesReceived()), ByteSizeFormatter.formatSize((long) status.getBytesSent())));
     }
   }
 

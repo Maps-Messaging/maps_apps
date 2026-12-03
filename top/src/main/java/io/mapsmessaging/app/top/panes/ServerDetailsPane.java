@@ -20,39 +20,40 @@
 package io.mapsmessaging.app.top.panes;
 
 import com.googlecode.lanterna.graphics.TextGraphics;
-import io.mapsmessaging.app.top.panes.server.*;
+import io.mapsmessaging.app.top.formatters.ByteSizeFormatter;
+import io.mapsmessaging.app.top.formatters.DisplayColumns;
+import io.mapsmessaging.app.top.formatters.UptimeFormatter;
 import io.mapsmessaging.dto.rest.ServerInfoDTO;
-import java.util.ArrayList;
-import java.util.List;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
+import java.util.Map;
 
 public class ServerDetailsPane extends PaneUpdate {
 
-  private final List<ServerDetailsUpdate> panes;
+  private final TextGraphics text;
+  private final UptimeFormatter uptime = new UptimeFormatter(24, false);
 
   public ServerDetailsPane(TextGraphics labelText, TextGraphics valueText) {
-    panes = new ArrayList<>();
-    panes.add(new TimePanel(0, 0, labelText, labelText));
-    panes.add(new UptimePanel(10, 0, labelText, valueText));
-    panes.add(new CpuTimePanel(30, 0, labelText, valueText));
-    panes.add(new ConnectedPanel(48, 0, labelText, valueText));
-    panes.add(new StorageSizePanel(60, 0, labelText, valueText));
-
-    panes.add(new FreeMemoryPanel(0, 1, labelText, valueText));
-    panes.add(new UsedMemoryPanel(18, 1, labelText, valueText));
-    panes.add(new BuildVersionPanel(37, 1, labelText, labelText));
-    panes.add(new BuildDatePanel(57, 1, labelText, labelText));
-
-    panes.add(new ThreadStatusPanel(0, 2, labelText, valueText));
-
-    panes.add(new TotalTopicsPanel(0, 3, labelText, valueText));
+    text = valueText;
   }
 
+  @Override
   public void update(Object obj) {
-    if (!(obj instanceof ServerInfoDTO statusMessage)) {
+    if (!(obj instanceof ServerInfoDTO info)) {
       return;
     }
-    for (ServerDetailsUpdate serverStatusUpdate : panes) {
-      serverStatusUpdate.update(statusMessage);
-    }
+    int columns = text.getSize().getColumns();
+    boolean wide = columns >= 110;
+    String used = ByteSizeFormatter.formatSize(info.getTotalMemory() - info.getFreeMemory());
+    String free = ByteSizeFormatter.formatSize(info.getFreeMemory());
+    String max = ByteSizeFormatter.formatSize(info.getMaxMemory());
+    String percent = info.getMaxMemory() > 0 ? String.format(Locale.ROOT, " (%.0f%%)", 100.0 * (info.getTotalMemory() - info.getFreeMemory()) / info.getMaxMemory()) : "";
+    String cpu = String.format(Locale.ROOT, "%.1f%%", info.getCpuPercent());
+    DisplayColumns.line(text, 0, LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss")) + "  Uptime " + uptime.format(info.getUptime()).trim() + "  CPU " + cpu + (wide ? "  Connections " : "  Conn ") + DisplayColumns.count(info.getConnections()) + "  Storage " + ByteSizeFormatter.formatSize(info.getStorageSize()));
+    DisplayColumns.line(text, 1, "Heap " + used + "/" + max + percent + "  Free " + free + "  CPU time " + uptime.format(info.getCpuTime() / 1_000_000L).trim());
+    DisplayColumns.line(text, 2, "Build " + info.getVersion() + "  " + info.getBuildDate() + "  Destinations " + DisplayColumns.count(info.getDestinations()));
+    Map<String, Integer> states = info.getThreadState();
+    DisplayColumns.line(text, 3, "Threads: " + (wide ? "Runnable " : "Run ") + states.getOrDefault("RUNNABLE", 0) + "  Wait " + states.getOrDefault("WAITING", 0) + "  Timed " + states.getOrDefault("TIMED_WAITING", 0) + "  Blocked " + states.getOrDefault("BLOCKED", 0) + "  New " + states.getOrDefault("NEW", 0) + "  End " + states.getOrDefault("TERMINATED", 0));
   }
 }

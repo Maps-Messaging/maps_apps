@@ -30,7 +30,6 @@ import io.mapsmessaging.app.top.network.RestRequestManager;
 import io.mapsmessaging.app.top.panes.PaneUpdate;
 import io.mapsmessaging.app.top.panes.connections.ConnectionsPane;
 import io.mapsmessaging.app.top.panes.history.ThroughputPane;
-import io.mapsmessaging.rest.responses.DestinationResponse;
 import io.mapsmessaging.rest.responses.InterfaceStatusResponse;
 import io.mapsmessaging.app.top.panes.ServerDetailsPane;
 import io.mapsmessaging.app.top.panes.ServerStatusPane;
@@ -53,7 +52,6 @@ public class TerminalTop {
   private final TextGraphics navigationText;
   private final int rows;
   private final int columns;
-  private Object lastDestinations;
   private Object lastInterfaces;
   private boolean automatic = true;
 
@@ -87,10 +85,10 @@ public class TerminalTop {
     boldText.setForegroundColor(TextColor.ANSI.WHITE_BRIGHT);
     serverDetailsPane = new ServerDetailsPane(normalText, boldText);
     serverStatusPane = new ServerStatusPane(normalText, boldText);
-    destinationPane = new DestinationPane(6, rows, normalText, boldText, headerText);
-    interfacesPane = new InterfacesPane(6, rows, normalText, boldText, headerText);
-    connectionsPane = new ConnectionsPane(6, rows, columns, normalText, headerText);
-    throughputPane = new ThroughputPane(6, rows, columns, normalText, headerText);
+    destinationPane = new DestinationPane(7, rows, normalText, boldText, headerText);
+    interfacesPane = new InterfacesPane(7, rows, normalText, boldText, headerText);
+    connectionsPane = new ConnectionsPane(7, rows, columns, normalText, headerText);
+    throughputPane = new ThroughputPane(7, rows, columns, normalText, headerText);
     navigationText = normalText;
     panels = new PaneUpdate[]{destinationPane, interfacesPane, connectionsPane, throughputPane};
     panels[0].enable();
@@ -118,9 +116,7 @@ public class TerminalTop {
         }
         serverDetailsPane.update(message);
         serverStatusPane.update(message);
-        if (message instanceof DestinationResponse) {
-          lastDestinations = message;
-        } else if (message instanceof InterfaceStatusResponse) {
+        if (message instanceof InterfaceStatusResponse) {
           lastInterfaces = message;
         }
         destinationPane.update(message);
@@ -191,7 +187,7 @@ public class TerminalTop {
     idx = index;
     switchDisplay = System.currentTimeMillis() + 10000;
     if (!disconnected) {
-      for (int row = 6; row < rows; row++) {
+      for (int row = 7; row < rows; row++) {
         navigationText.putString(0, row, " ".repeat(columns));
       }
     }
@@ -199,8 +195,8 @@ public class TerminalTop {
     if (disconnected) {
       return;
     }
-    if (idx == 0 && lastDestinations != null) {
-      destinationPane.update(lastDestinations);
+    if (idx == 0) {
+      destinationPane.render();
     } else if (idx == 1 && lastInterfaces != null) {
       interfacesPane.update(lastInterfaces);
     } else if (idx == 2) {
@@ -217,7 +213,7 @@ public class TerminalTop {
   }
 
   private void drawNavigation() {
-    if (rows <= 5) {
+    if (rows <= 6) {
       return;
     }
     String[] names = {"1 Dest", "2 Interfaces", "3 Connections", "4 History"};
@@ -225,9 +221,18 @@ public class TerminalTop {
       names[index] = index == idx ? "[" + names[index] + "]" : " " + names[index] + " ";
     }
     String text = String.join(" ", names) + "  SPACE " + (automatic ? "Auto" : "Hold") + "  q Quit";
-    navigationText.putString(0, 5, text.substring(0, Math.min(columns, text.length())));
+    navigationText.putString(0, 6, text.substring(0, Math.min(columns, text.length())));
+    int activeColumn = 0;
+    for (int index = 0; index < idx; index++) {
+      activeColumn += names[index].length() + 1;
+    }
+    if (activeColumn < columns) {
+      navigationText.setForegroundColor(TextColor.ANSI.GREEN_BRIGHT);
+      navigationText.putString(activeColumn, 6, names[idx].substring(0, Math.min(names[idx].length(), columns - activeColumn)));
+      navigationText.setForegroundColor(TextColor.ANSI.WHITE);
+    }
     if (text.length() < columns) {
-      navigationText.putString(text.length(), 5, " ".repeat(columns - text.length()));
+      navigationText.putString(text.length(), 6, " ".repeat(columns - text.length()));
     }
   }
 
