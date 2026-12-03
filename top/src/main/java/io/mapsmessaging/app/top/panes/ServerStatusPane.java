@@ -26,9 +26,13 @@ import io.mapsmessaging.dto.rest.ServerStatisticsDTO;
 
 public class ServerStatusPane extends PaneUpdate {
 
+  private final TextGraphics labels;
   private final TextGraphics text;
+  private ServerStatisticsDTO latest;
+  private String destinations = "-";
 
   public ServerStatusPane(TextGraphics labelText, TextGraphics valueText) {
+    labels = labelText;
     text = valueText;
   }
 
@@ -37,8 +41,22 @@ public class ServerStatusPane extends PaneUpdate {
     if (!(obj instanceof ServerStatisticsDTO stats)) {
       return;
     }
-    boolean wide = text.getSize().getColumns() >= 110;
-    DisplayColumns.line(text, 4, (wide ? "Totals: Published " : "Total: Pub ") + DisplayColumns.count(stats.getTotalPublishedMessages()) + (wide ? "  Delivered " : "  Del ") + DisplayColumns.count(stats.getTotalDeliveredMessages()) + (wide ? "  Subscribed " : "  Sub ") + DisplayColumns.count(stats.getTotalSubscribedMessages()) + "  No interest " + DisplayColumns.count(stats.getTotalNoInterestMessages()) + (wide ? "  Retrieved " : "  Ret ") + DisplayColumns.count(stats.getTotalRetrievedMessages()));
-    DisplayColumns.line(text, 5, "Packets RX " + DisplayColumns.count(stats.getPacketsReceived()) + "  TX " + DisplayColumns.count(stats.getPacketsSent()) + "  Bytes RX " + ByteSizeFormatter.formatSize(stats.getTotalReadBytes()) + "  TX " + ByteSizeFormatter.formatSize(stats.getTotalWriteBytes()));
+    latest = stats;
+    render();
+  }
+
+  public void updateDestinations(long count) {
+    destinations = DisplayColumns.count(count);
+    render();
+  }
+
+  public void render() {
+    int columns = text.getSize().getColumns();
+    DisplayColumns.line(labels, 7, DashboardLayout.columns(columns, "Destinations", "Published", "Delivered", "Subscribed", "Retrieved", "No interest"));
+    ServerStatisticsDTO stats = latest;
+    DisplayColumns.line(text, 8, DashboardLayout.columns(columns, destinations, stats == null ? "-" : DisplayColumns.count(stats.getTotalPublishedMessages()), stats == null ? "-" : DisplayColumns.count(stats.getTotalDeliveredMessages()), stats == null ? "-" : DisplayColumns.count(stats.getTotalSubscribedMessages()), stats == null ? "-" : DisplayColumns.count(stats.getTotalRetrievedMessages()), stats == null ? "-" : DisplayColumns.count(stats.getTotalNoInterestMessages())));
+    DisplayColumns.line(labels, 9, DashboardLayout.columns(columns, "Packets RX", "Packets TX", "Bytes RX", "Bytes TX"));
+    DisplayColumns.line(text, 10, DashboardLayout.columns(columns, stats == null ? "-" : DisplayColumns.count(stats.getPacketsReceived()), stats == null ? "-" : DisplayColumns.count(stats.getPacketsSent()), stats == null ? "-" : ByteSizeFormatter.formatSize(stats.getTotalReadBytes()), stats == null ? "-" : ByteSizeFormatter.formatSize(stats.getTotalWriteBytes())));
+    DisplayColumns.line(labels, 11, "─".repeat(columns));
   }
 }

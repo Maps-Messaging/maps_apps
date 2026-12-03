@@ -31,11 +31,24 @@ import java.util.Map;
 
 public class ServerDetailsPane extends PaneUpdate {
 
+  private final TextGraphics labels;
   private final TextGraphics text;
+  private final int footerRow;
+  private ServerInfoDTO latest;
   private final UptimeFormatter uptime = new UptimeFormatter(24, false);
 
-  public ServerDetailsPane(TextGraphics labelText, TextGraphics valueText) {
+  public ServerDetailsPane(TextGraphics labelText, TextGraphics valueText, int footerRow) {
+    labels = labelText;
     text = valueText;
+    this.footerRow = footerRow;
+  }
+
+  public long getDestinations() {
+    return latest == null ? 0 : latest.getDestinations();
+  }
+
+  public boolean hasSample() {
+    return latest != null;
   }
 
   @Override
@@ -43,17 +56,25 @@ public class ServerDetailsPane extends PaneUpdate {
     if (!(obj instanceof ServerInfoDTO info)) {
       return;
     }
+    latest = info;
+    render();
+  }
+
+  public void render() {
+    if (latest == null) {
+      return;
+    }
+    ServerInfoDTO info = latest;
     int columns = text.getSize().getColumns();
-    boolean wide = columns >= 110;
-    String used = ByteSizeFormatter.formatSize(info.getTotalMemory() - info.getFreeMemory());
-    String free = ByteSizeFormatter.formatSize(info.getFreeMemory());
-    String max = ByteSizeFormatter.formatSize(info.getMaxMemory());
-    String percent = info.getMaxMemory() > 0 ? String.format(Locale.ROOT, " (%.0f%%)", 100.0 * (info.getTotalMemory() - info.getFreeMemory()) / info.getMaxMemory()) : "";
-    String cpu = String.format(Locale.ROOT, "%.1f%%", info.getCpuPercent());
-    DisplayColumns.line(text, 0, LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss")) + "  Uptime " + uptime.format(info.getUptime()).trim() + "  CPU " + cpu + (wide ? "  Connections " : "  Conn ") + DisplayColumns.count(info.getConnections()) + "  Storage " + ByteSizeFormatter.formatSize(info.getStorageSize()));
-    DisplayColumns.line(text, 1, "Heap " + used + "/" + max + percent + "  Free " + free + "  CPU time " + uptime.format(info.getCpuTime() / 1_000_000L).trim());
-    DisplayColumns.line(text, 2, "Build " + info.getVersion() + "  " + info.getBuildDate() + "  Destinations " + DisplayColumns.count(info.getDestinations()));
+    String time = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss"));
+    DisplayColumns.line(text, 0, DashboardLayout.title(columns, time));
+    DisplayColumns.line(labels, 1, "─".repeat(columns));
+    DisplayColumns.line(labels, 2, DashboardLayout.columns(columns, "Uptime", "CPU usage", "Connections", "Storage"));
+    DisplayColumns.line(text, 3, DashboardLayout.columns(columns, uptime.format(info.getUptime()).trim(), String.format(Locale.ROOT, "%.1f%%", info.getCpuPercent()), DisplayColumns.count(info.getConnections()), ByteSizeFormatter.formatSize(info.getStorageSize())));
+    DisplayColumns.line(text, 4, DashboardLayout.heap(columns, info.getTotalMemory() - info.getFreeMemory(), info.getMaxMemory(), info.getFreeMemory()));
     Map<String, Integer> states = info.getThreadState();
-    DisplayColumns.line(text, 3, "Threads: " + (wide ? "Runnable " : "Run ") + states.getOrDefault("RUNNABLE", 0) + "  Wait " + states.getOrDefault("WAITING", 0) + "  Timed " + states.getOrDefault("TIMED_WAITING", 0) + "  Blocked " + states.getOrDefault("BLOCKED", 0) + "  New " + states.getOrDefault("NEW", 0) + "  End " + states.getOrDefault("TERMINATED", 0));
+    DisplayColumns.line(labels, 5, " Threads: Run " + states.getOrDefault("RUNNABLE", 0) + "  Wait " + states.getOrDefault("WAITING", 0) + "  Timed " + states.getOrDefault("TIMED_WAITING", 0) + "  Blocked " + states.getOrDefault("BLOCKED", 0) + "  New " + states.getOrDefault("NEW", 0) + "  End " + states.getOrDefault("TERMINATED", 0));
+    DisplayColumns.line(labels, 6, "─".repeat(columns));
+    DisplayColumns.line(labels, footerRow, " " + info.getVersion() + "  " + info.getBuildDate() + "  CPU time " + uptime.format(info.getCpuTime()).trim());
   }
 }
