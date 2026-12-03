@@ -43,6 +43,9 @@ final class ConnectionRates {
     Map<Long, Sample> current = new HashMap<>();
     List<Row> rows = new ArrayList<>();
     for (EndPointSummaryDTO endpoint : snapshot.connections()) {
+      if (endpoint == null) {
+        continue;
+      }
       Sample sample = new Sample(endpoint.getConnectedTimeMs(), endpoint.getTotalBytesRead(), endpoint.getTotalBytesWritten(), snapshot.sampleNanos());
       Sample prior = previous.get(endpoint.getId());
       long received = -1;
