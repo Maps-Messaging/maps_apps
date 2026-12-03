@@ -47,6 +47,10 @@ public class ServerDetailsPane extends PaneUpdate {
     return latest == null ? 0 : latest.getDestinations();
   }
 
+  public long getConnections() {
+    return latest == null ? 0 : latest.getConnections();
+  }
+
   public boolean hasSample() {
     return latest != null;
   }
@@ -67,14 +71,12 @@ public class ServerDetailsPane extends PaneUpdate {
     ServerInfoDTO info = latest;
     int columns = text.getSize().getColumns();
     String time = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss"));
-    DisplayColumns.line(text, 0, DashboardLayout.title(columns, time));
-    DisplayColumns.line(labels, 1, "─".repeat(columns));
-    DisplayColumns.line(labels, 2, DashboardLayout.columns(columns, "Uptime", "CPU usage", "Connections", "Storage"));
-    DisplayColumns.line(text, 3, DashboardLayout.columns(columns, uptime.format(info.getUptime()).trim(), String.format(Locale.ROOT, "%.1f%%", info.getCpuPercent()), DisplayColumns.count(info.getConnections()), ByteSizeFormatter.formatSize(info.getStorageSize())));
-    DisplayColumns.line(text, 4, DashboardLayout.heap(columns, info.getTotalMemory() - info.getFreeMemory(), info.getMaxMemory(), info.getFreeMemory()));
+    DisplayColumns.line(labels, 0, DashboardLayout.columns(columns, "Time", "Uptime", "CPU usage", "Connections", "Storage"));
+    DisplayColumns.line(text, 1, DashboardLayout.columns(columns, time, uptime.format(info.getUptime()).trim(), String.format(Locale.ROOT, "%.1f%%", info.getCpuPercent()), DisplayColumns.count(info.getConnections()), ByteSizeFormatter.formatSize(info.getStorageSize())));
+    DisplayColumns.line(text, 2, DashboardLayout.heap(columns, info.getTotalMemory() - info.getFreeMemory(), info.getMaxMemory(), info.getFreeMemory()));
     Map<String, Integer> states = info.getThreadState();
-    DisplayColumns.line(labels, 5, " Threads: Run " + states.getOrDefault("RUNNABLE", 0) + "  Wait " + states.getOrDefault("WAITING", 0) + "  Timed " + states.getOrDefault("TIMED_WAITING", 0) + "  Blocked " + states.getOrDefault("BLOCKED", 0) + "  New " + states.getOrDefault("NEW", 0) + "  End " + states.getOrDefault("TERMINATED", 0));
-    DisplayColumns.line(labels, 6, "─".repeat(columns));
+    DisplayColumns.line(labels, 3, " Threads: Run " + states.getOrDefault("RUNNABLE", 0) + "  Wait " + states.getOrDefault("WAITING", 0) + "  Timed " + states.getOrDefault("TIMED_WAITING", 0) + "  Blocked " + states.getOrDefault("BLOCKED", 0) + "  New " + states.getOrDefault("NEW", 0) + "  End " + states.getOrDefault("TERMINATED", 0));
+    DisplayColumns.line(labels, 4, "─".repeat(columns));
     DisplayColumns.line(labels, footerRow, " " + info.getVersion() + "  " + info.getBuildDate() + "  CPU time " + uptime.format(info.getCpuTime()).trim());
   }
 }

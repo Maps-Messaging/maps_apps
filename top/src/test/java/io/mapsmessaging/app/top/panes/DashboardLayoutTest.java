@@ -37,12 +37,22 @@ class DashboardLayoutTest {
   }
 
   @Test
-  void fitsHeapAndTitleWithinEightyCharacters() {
+  void alignsClockWithResourceValues() {
+    String labels = DashboardLayout.columns(80, "Time", "Uptime", "CPU usage", "Connections", "Storage");
+    String values = DashboardLayout.columns(80, "13:58:56", "02:24:44", "24.3%", "60", "831");
+    assertEquals(80, labels.length());
+    assertEquals(80, values.length());
+    assertEquals(labels.indexOf("Time"), values.indexOf("13:58:56"));
+    assertEquals(labels.indexOf("Uptime"), values.indexOf("02:24:44"));
+    assertEquals(labels.indexOf("Storage"), values.indexOf("831"));
+  }
+
+  @Test
+  void fitsHeapWithinEightyCharacters() {
     long gb = 1024L * 1024 * 1024;
     String heap = DashboardLayout.heap(80, 10 * gb, 16 * gb, 5 * gb);
     assertTrue(heap.length() <= 80);
     assertTrue(heap.contains("63%"));
     assertTrue(heap.contains("Free 5.0 GB"));
-    assertEquals(80, DashboardLayout.title(80, "13:58:56").length());
   }
 }

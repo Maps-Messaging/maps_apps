@@ -20,7 +20,6 @@
 package io.mapsmessaging.app.top.panes;
 
 import io.mapsmessaging.app.top.formatters.ByteSizeFormatter;
-import io.mapsmessaging.app.top.formatters.DisplayColumns;
 import java.util.Locale;
 
 final class DashboardLayout {
@@ -53,7 +52,4 @@ final class DashboardLayout {
     return " Heap [" + "█".repeat(filled) + "░".repeat(barWidth - filled) + "]" + details;
   }
 
-  static String title(int width, String time) {
-    return " MAPS TOP" + " ".repeat(Math.max(1, width - 10 - time.length())) + time + " ";
-  }
 }

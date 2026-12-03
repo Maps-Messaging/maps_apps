@@ -42,8 +42,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 public class TerminalTop {
 
-  private static final int NAVIGATION_ROW = 12;
-  private static final int PANEL_START = 13;
+  private static final int SUMMARY_START = 5;
+  private static final int NAVIGATION_ROW = 8;
+  private static final int PANEL_START = 9;
+  private static final int HISTORY_NAVIGATION_ROW = 5;
+  private static final int HISTORY_START = 6;
 
   private final RestRequestManager restConnection;
 
@@ -92,7 +95,7 @@ public class TerminalTop {
     destinationPane = new DestinationPane(PANEL_START, rows - 1, normalText, boldText, headerText);
     interfacesPane = new InterfacesPane(PANEL_START, rows - 1, normalText, boldText, headerText);
     connectionsPane = new ConnectionsPane(PANEL_START, rows - 1, columns, normalText, headerText);
-    throughputPane = new ThroughputPane(PANEL_START, rows - 1, columns, normalText, headerText);
+    throughputPane = new ThroughputPane(HISTORY_START, rows - 1, columns, normalText, headerText);
     navigationText = normalText;
     panels = new PaneUpdate[]{destinationPane, interfacesPane, connectionsPane, throughputPane};
     panels[0].enable();
@@ -117,11 +120,12 @@ public class TerminalTop {
         if (disconnected) {
           disconnected = false;
           screen.clear();
+          serverStatusPane.selectPanel(idx);
         }
         serverDetailsPane.update(message);
         serverStatusPane.update(message);
         if (message instanceof ServerInfoDTO && serverDetailsPane.hasSample()) {
-          serverStatusPane.updateDestinations(serverDetailsPane.getDestinations());
+          serverStatusPane.updateServerCounts(serverDetailsPane.getDestinations(), serverDetailsPane.getConnections());
         }
         if (message instanceof InterfaceStatusResponse) {
           lastInterfaces = message;
@@ -194,7 +198,7 @@ public class TerminalTop {
     idx = index;
     switchDisplay = System.currentTimeMillis() + 10000;
     if (!disconnected) {
-      for (int row = PANEL_START; row < rows - 1; row++) {
+      for (int row = SUMMARY_START; row < rows - 1; row++) {
         navigationText.putString(0, row, " ".repeat(columns));
       }
     }
@@ -202,6 +206,7 @@ public class TerminalTop {
     if (disconnected) {
       return;
     }
+    serverStatusPane.selectPanel(idx);
     if (idx == 0) {
       destinationPane.render();
     } else if (idx == 1 && lastInterfaces != null) {
@@ -220,7 +225,8 @@ public class TerminalTop {
   }
 
   private void drawNavigation() {
-    if (rows <= NAVIGATION_ROW + 1) {
+    int navigationRow = idx == 3 ? HISTORY_NAVIGATION_ROW : NAVIGATION_ROW;
+    if (rows <= navigationRow + 1) {
       return;
     }
     String[] names = {"1 Dest", "2 Interfaces", "3 Connections", "4 History"};
@@ -228,18 +234,18 @@ public class TerminalTop {
       names[index] = index == idx ? "[" + names[index] + "]" : " " + names[index] + " ";
     }
     String text = String.join(" ", names) + "  SPACE " + (automatic ? "Auto" : "Hold") + "  q Quit";
-    navigationText.putString(0, NAVIGATION_ROW, text.substring(0, Math.min(columns, text.length())));
+    navigationText.putString(0, navigationRow, text.substring(0, Math.min(columns, text.length())));
     int activeColumn = 0;
     for (int index = 0; index < idx; index++) {
       activeColumn += names[index].length() + 1;
     }
     if (activeColumn < columns) {
       navigationText.setForegroundColor(TextColor.ANSI.GREEN_BRIGHT);
-      navigationText.putString(activeColumn, NAVIGATION_ROW, names[idx].substring(0, Math.min(names[idx].length(), columns - activeColumn)));
+      navigationText.putString(activeColumn, navigationRow, names[idx].substring(0, Math.min(names[idx].length(), columns - activeColumn)));
       navigationText.setForegroundColor(TextColor.ANSI.WHITE);
     }
     if (text.length() < columns) {
-      navigationText.putString(text.length(), NAVIGATION_ROW, " ".repeat(columns - text.length()));
+      navigationText.putString(text.length(), navigationRow, " ".repeat(columns - text.length()));
     }
   }
 

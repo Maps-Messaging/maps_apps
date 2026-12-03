@@ -20,7 +20,6 @@
 package io.mapsmessaging.app.top.panes.history;
 
 import com.googlecode.lanterna.graphics.TextGraphics;
-import io.mapsmessaging.app.top.formatters.ByteSizeFormatter;
 import io.mapsmessaging.app.top.panes.PaneUpdate;
 import io.mapsmessaging.dto.rest.ServerInfoDTO;
 import io.mapsmessaging.dto.rest.ServerStatisticsDTO;
@@ -32,14 +31,12 @@ public class ThroughputPane extends PaneUpdate {
   private final Sparkline published = new Sparkline(HISTORY_SIZE);
   private final Sparkline delivered = new Sparkline(HISTORY_SIZE);
   private final Sparkline cpu = new Sparkline(HISTORY_SIZE);
-  private final Sparkline heap = new Sparkline(HISTORY_SIZE);
   private final int startRow;
   private final int rows;
   private final int columns;
   private final TextGraphics text;
   private final TextGraphics header;
   private long lastUptime = -1;
-  private long maxHeap;
   private final ThroughputRates rates = new ThroughputRates();
 
   public ThroughputPane(int startRow, int rows, int columns, TextGraphics text, TextGraphics header) {
@@ -65,13 +62,10 @@ public class ThroughputPane extends PaneUpdate {
         published.clear();
         delivered.clear();
         cpu.clear();
-        heap.clear();
         rates.clear();
       }
       lastUptime = info.getUptime();
-      maxHeap = info.getMaxMemory();
       cpu.add(info.getCpuPercent());
-      heap.add(info.getTotalMemory() - info.getFreeMemory());
     } else {
       return;
     }
@@ -85,35 +79,28 @@ public class ThroughputPane extends PaneUpdate {
     for (int row = startRow; row < rows; row++) {
       text.putString(0, row, " ".repeat(columns));
     }
-    int width = Math.max(0, Math.min(HISTORY_SIZE, columns - 46));
-    write(header, startRow, String.format("%-12s %19s ", "METRIC", "Current") + io.mapsmessaging.app.top.formatters.DisplayColumns.cell("History", width, false) + String.format(" %12s", "Scale"));
+    int width = Math.max(0, Math.min(HISTORY_SIZE, columns - 39));
+    write(header, startRow, String.format("%-12s %12s ", "METRIC", "Current") + io.mapsmessaging.app.top.formatters.DisplayColumns.cell("History", width, false) + String.format(" %12s", "Scale"));
     double trafficMaximum = Math.max(published.maximum(), delivered.maximum());
-    draw(startRow + 1, "Published/s", published, trafficMaximum, false, false);
-    draw(startRow + 2, "Delivered/s", delivered, trafficMaximum, false, false);
-    draw(startRow + 3, "CPU %", cpu, Math.max(100, cpu.maximum()), false, true);
-    draw(startRow + 4, "Heap used", heap, Math.max(maxHeap, heap.maximum()), true, false);
+    draw(startRow + 1, "Published/s", published, trafficMaximum, false);
+    draw(startRow + 2, "Delivered/s", delivered, trafficMaximum, false);
+    draw(startRow + 3, "CPU %", cpu, Math.max(100, cpu.maximum()), true);
   }
 
-  private void draw(int row, String label, Sparkline history, double maximum, boolean bytes, boolean percent) {
+  private void draw(int row, String label, Sparkline history, double maximum, boolean percent) {
     if (row >= rows) {
       return;
     }
-    String current = formatValue(history.latest(), bytes, percent);
-    if (bytes && maxHeap > 0 && Double.isFinite(history.latest())) {
-      current += String.format(Locale.ROOT, " (%.0f%%)", 100 * history.latest() / maxHeap);
-    }
-    String prefix = String.format("%-12s %19s ", label, current);
-    String scale = String.format(" %12s", formatValue(maximum, bytes, percent));
+    String current = formatValue(history.latest(), percent);
+    String prefix = String.format("%-12s %12s ", label, current);
+    String scale = String.format(" %12s", formatValue(maximum, percent));
     int width = Math.max(0, Math.min(HISTORY_SIZE, columns - prefix.length() - scale.length()));
     write(text, row, prefix + history.render(maximum, width) + scale);
   }
 
-  private String formatValue(double value, boolean bytes, boolean percent) {
+  private String formatValue(double value, boolean percent) {
     if (!Double.isFinite(value)) {
       return "-";
-    }
-    if (bytes) {
-      return ByteSizeFormatter.formatSize((long) value);
     }
     return String.format(Locale.ROOT, percent ? "%.1f%%" : "%,.0f", value);
   }
