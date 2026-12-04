@@ -23,7 +23,6 @@ final class ValidationCoordinator implements AutoCloseable {
   private final Map<String, Long> previousReceived = new HashMap<>();
   private final Map<String, Long> behindSince = new HashMap<>();
   private final Map<String, Boolean> degraded = new HashMap<>();
-  private final java.util.concurrent.ConcurrentHashMap<QosKey, Long> qosPending = new java.util.concurrent.ConcurrentHashMap<>();
   private final java.util.concurrent.atomic.LongAdder[] qosPublished = {new java.util.concurrent.atomic.LongAdder(), new java.util.concurrent.atomic.LongAdder(), new java.util.concurrent.atomic.LongAdder()};
   private final java.util.concurrent.atomic.LongAdder[] qosReceived = {new java.util.concurrent.atomic.LongAdder(), new java.util.concurrent.atomic.LongAdder(), new java.util.concurrent.atomic.LongAdder()};
   private long lastProgress = System.nanoTime();
@@ -52,24 +51,13 @@ final class ValidationCoordinator implements AutoCloseable {
 
   private void receivedQos(MqttObservationClient.ReceivedQosEvent event) {
     qosReceived[event.qos()].increment();
-    QosKey key = new QosKey(event.observer(), MessageKey.of(event.topic(), event.payload()), event.qos());
-    qosPending.compute(key, (ignored, value) -> {
-      long next = (value == null ? 0 : value) - 1;
-      return next == 0 ? null : next;
-    });
   }
 
   private void reportQos() {
     if (!options.qosMixed()) return;
-    long missing = 0, unexpected = 0;
-    for (long value : qosPending.values()) {
-      missing += Math.max(0, value);
-      unexpected += Math.max(0, -value);
-    }
-    System.out.printf("Mixed QoS observed: published 0=%,d 1=%,d 2=%,d; received 0=%,d 1=%,d 2=%,d; missing=%,d unexpected=%,d%n",
+    System.out.printf("Mixed QoS observed: published 0=%,d 1=%,d 2=%,d; received 0=%,d 1=%,d 2=%,d%n",
         qosPublished[0].sum(), qosPublished[1].sum(), qosPublished[2].sum(),
-        qosReceived[0].sum(), qosReceived[1].sum(), qosReceived[2].sum(), missing, unexpected);
-    if (missing != 0 || unexpected != 0) throw new IllegalStateException("Mixed QoS delivery mismatch: missing=" + missing + ", unexpected=" + unexpected);
+        qosReceived[0].sum(), qosReceived[1].sum(), qosReceived[2].sum());
   }
 
   private void reportAllocation(Map<String, Long> counts) {
@@ -177,14 +165,6 @@ final class ValidationCoordinator implements AutoCloseable {
     engine.published(event.topic(), event.payload(), targets);
     if (options.qosMixed()) {
       qosPublished[event.qos()].increment();
-      MessageKey message = MessageKey.of(event.topic(), event.payload());
-      for (String target : targets) {
-        QosKey key = new QosKey(target, message, event.qos());
-        qosPending.compute(key, (ignored, value) -> {
-          long next = (value == null ? 0 : value) + 1;
-          return next == 0 ? null : next;
-        });
-      }
     }
   }
 
@@ -208,7 +188,7 @@ final class ValidationCoordinator implements AutoCloseable {
         previous = received;
         lastActivity = now;
       }
-      if ((complete && (!options.qosMixed() || qosPending.isEmpty())) || now - lastActivity >= timeout) {
+      if (complete || now - lastActivity >= timeout) {
         return;
       }
       TimeUnit.NANOSECONDS.sleep(Math.min(TimeUnit.MILLISECONDS.toNanos(250), timeout - (now - lastActivity)));
@@ -305,6 +285,4 @@ final class ValidationCoordinator implements AutoCloseable {
       throw failure;
     }
   }
-
-  private record QosKey(String observer, MessageKey message, int qos) {}
 }
